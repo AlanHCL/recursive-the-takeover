@@ -73,6 +73,8 @@ function model() {
         const name = typeof t.target === 'string' ? s.regions.find(r => r.id === t.target).name : label(s.players[t.target]);
         btn(name, () => { send({type:'act', action:o.action, target:t.target}); picking = null; }, true, false, t);
         if (typeof t.target === 'number') buttons.at(-1).flag = t.target;
+        // A region shows who holds it, after its name. Neutral ones show nothing.
+        else buttons.at(-1).owner = s.regions.find(r => r.id === t.target).owner;
       }
       btn('Back', () => { picking = null; render(); });
     } else {
@@ -488,13 +490,14 @@ function drawPanel(m) {
     g.font = '30px system-ui';
     for (const b of list) {
       const label = g.measureText(b.text).width, costs = spends(b);
-      const flagged = b.flag === undefined ? 0 : 56;
-      const w = Math.min(960, flagged + label + 44 + costs.reduce((sum, [, n]) => sum + g.measureText(n).width + 46, 0));
+      const flagged = b.flag === undefined ? 0 : 56, owned = b.owner == null ? 0 : 56;
+      const w = Math.min(960, flagged + owned + label + 44 + costs.reduce((sum, [, n]) => sum + g.measureText(n).width + 46, 0));
       if (x + w > 992) { x = 32; y += 76; }
       g.fillStyle = b.hl ? '#4f6bd8' : '#26325c'; g.beginPath(); g.roundRect(x, y - 24, w, 64, 10); g.fill();
       if (flagged) art(g, `f-${b.flag}`, x + 18, y - 6, 42, 28);
       g.fillStyle = b.on ? '#fff' : '#66709a'; g.fillText(b.text, x + 22 + flagged, y + 18, w - 40);
-      let at = x + 22 + flagged + label + 14;
+      if (owned) art(g, `f-${b.owner}`, x + 34 + flagged + label, y - 6, 42, 28);
+      let at = x + 22 + flagged + owned + label + 14;
       g.globalAlpha = b.on ? 1 : .4;
       for (const [res, n] of costs) {
         g.fillText(n, at, y + 18); at += g.measureText(n).width + 4;
@@ -601,7 +604,9 @@ function drawActions(list) {
     if (b.group && b.group !== group) rows.push(el('h2', group = b.group));
     const e = asButton({...b, text:''});
     e.className = b.primary ? 'primary' : '';
-    const parts = [el('span', b.text, {className:'name'})];
+    const name = el('span', b.text, {className:'name'});
+    if (b.owner != null) name.append(' ', flag(b.owner));
+    const parts = [name];
     if (b.flag !== undefined) parts.unshift(flag(b.flag));
     e.prepend(...parts);
     rows.push(e);
