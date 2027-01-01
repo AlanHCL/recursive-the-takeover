@@ -69,6 +69,7 @@ pub struct Game {
     pub turn: usize,
     pub actions: u32,
     researched: u32,
+    attacked: bool,
     pub tension: i32,
     pub war: bool,
     /// Whether an attack has taken a region this round: a war goes on while they do.
@@ -103,7 +104,7 @@ impl Game {
         let players = SEATS.iter().enumerate().map(|(i, &(country, home, color))| Player {
             country, home, color, human: humans[i], progress: 0, money: 1, compute: 1, talent: 1, out: false,
         }).collect();
-        let mut g = Game { regions, players, round: 1, turn: 0, actions: 3, researched: 0, tension: 0, war: false, taken: false, phase: Phase::Action, log: vec![], card: None, productivity: 0, triggered: 0, rng: StdRng::seed_from_u64(seed) };
+        let mut g = Game { regions, players, round: 1, turn: 0, actions: 3, researched: 0, attacked: false, tension: 0, war: false, taken: false, phase: Phase::Action, log: vec![], card: None, productivity: 0, triggered: 0, rng: StdRng::seed_from_u64(seed) };
         for i in 0..6 { let r = g.idx(g.players[i].home); g.regions[r].owner = Some(i); }
         g.refresh();
         g.say("Round 1.");
@@ -234,7 +235,7 @@ impl Game {
                 self.say(format!("{who} sabotages {}: step {}.", self.name(j), self.players[j].progress));
             }
             (Action::Push, _) => { self.tension += PUSH; self.say(format!("{who} raises global tension.")); }
-            (Action::Attack, Target::Region(id)) => { let r = self.idx(&id); self.take(r, me); self.taken = true; }
+            (Action::Attack, Target::Region(id)) => { let r = self.idx(&id); self.take(r, me); self.taken = true; self.attacked = true; }
             _ => {}
         }
         self.tension = self.tension.min(10);
@@ -248,6 +249,7 @@ impl Game {
         let me = self.turn;
         self.actions = 3;
         self.researched = 0;
+        self.attacked = false;
         let (m, c, t) = self.income(me);
         let p = &mut self.players[me];
         p.money += m; p.compute += c; p.talent += t;
@@ -462,6 +464,11 @@ impl Game {
         let value = |g: &Game, t: &Target| match t { Target::Region(id) => { let r = g.region(id); (if r.kind == "chips" { 2 } else { 1 }) + i32::from(r.owner.is_some()) } _ => 0 };
         let flip: Vec<Target> = inv.iter().filter(|t| matches!(t, Target::Region(id) if { let r = self.region(id); r.dep[me] + 2 > r.stability })).cloned().collect();
         if !flip.is_empty() { let t = self.pick(flip, value); self.act(Action::Invest, t); return; }
+        // One attack a turn, and only with talent to spare, or it never gets round to research and wars never end.
+        if self.war && !self.attacked && self.players[me].talent > research_price(self.players[me].progress) {
+            let att = self.targets(Action::Attack);
+            if !att.is_empty() { let t = self.pick(att, value); self.act(Action::Attack, t); return; }
+        }
         // Build up before racing: one Market, then one Fab, then one University.
         for build in [Action::Market, Action::Fab, Action::University] {
             let has = self.regions.iter().any(|r| r.owner == Some(me) && match build { Action::Market => r.markets, Action::Fab => r.fabs, _ => r.universities } > 0);
@@ -472,11 +479,6 @@ impl Game {
         let (money, chips, talent) = self.income(me);
         let build = if money < chips.min(talent) { Action::Market } else if talent < chips { Action::University } else { Action::Fab };
         if self.build(build) { return; }
-        // It attacks only with talent to spare beyond its next research step, or wars never end.
-        if self.war && self.players[me].talent > research_price(self.players[me].progress) {
-            let att = self.targets(Action::Attack);
-            if !att.is_empty() { let t = self.pick(att, value); self.act(Action::Attack, t); return; }
-        }
         let (a, list) = match self.d6() {
             1..=4 => (Action::Invest, inv),
             // Spy on the most advanced rival, taking whichever it has more of.
