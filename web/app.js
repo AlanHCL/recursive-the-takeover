@@ -72,6 +72,8 @@ function model() {
       }
       btn('Back', () => { picking = null; render(); });
     } else {
+      lines.push(s.options.find(o => o.action === 'invest')?.targets.length
+        ? 'Click a dashed region next to yours to invest in it.' : 'You cannot invest now: it costs 1 money and 1 compute.');
       for (const o of s.options) {
         const single = o.targets[0]?.target === null;
         btn(single ? `${NAMES[o.action]} (${costText(o.targets[0])})` : NAMES[o.action],
@@ -85,10 +87,11 @@ function model() {
 
 // ---- flat board for web and mobile (the 3D board below is only seen in a headset)
 const svg = (tag, attrs, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; };
+// What a click on a region does now: the chosen action, or invest if none is chosen.
+// The server only lists regions next to yours that you can afford.
+const clickable = () => new Set(state.options?.find(o => o.action === (picking || 'invest'))?.targets.map(t => t.target));
 function pickRegion(id) {
-  if (picking && state.options.find(o => o.action === picking)?.targets.some(t => t.target === id)) {
-    send({type:'act', action:picking, target:id}); picking = null;
-  }
+  if (clickable().has(id)) { send({type:'act', action:picking || 'invest', target:id}); picking = null; }
 }
 const isHome = r => r.owner !== null && state.players[r.owner].home === r.id;
 const ADDS = {chips:[2, 'compute'], energy:[1, 'compute'], talent:[1, 'talent'], market:[1, 'money']};
@@ -122,10 +125,10 @@ function adds(r) {
 const RES = ['money', 'compute', 'talent'];
 function drawMap() {
   const at = r => [r.x * 12.4 - 36, r.y * 10 - 34];
-  const targets = new Set(state.options?.find(o => o.action === picking)?.targets.map(t => t.target));
+  const targets = clickable();
   const tiles = state.regions.map(r => {
     const [x, y] = at(r), color = r.owner === null ? '#8a93a8' : state.players[r.owner].color;
-    const tile = svg('g', {transform:`translate(${x} ${y})`, class:targets.has(r.id) ? 'tile target' : 'tile', 'data-region':r.id});
+    const tile = svg('g', {transform:`translate(${x} ${y})`, class:targets.has(r.id) ? (picking ? 'tile target' : 'tile open') : 'tile', 'data-region':r.id});
     tile.append(svg('title', {}, `${r.name}: ${GIVES[r.kind]}. ` + (r.owner === null ? 'Neutral: one invest takes it.' : `Loyalty ${r.stability}: your points here must go above it to take the region.`)),
       svg('rect', {x:-52, y:-32, width:104, height:64, rx:9, fill:r.owner === null ? '#101833' : color, 'fill-opacity':r.owner === null ? .92 : 1, stroke:color, 'stroke-width':2}),
       svg('text', {y:-15, class:'name'}, r.name),
