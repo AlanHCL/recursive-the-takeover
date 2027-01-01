@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recursive: The Takeover</title>
+<style>
+body{margin:0;background:#0b1020;color:#e8ecf8;font:14px system-ui,sans-serif;display:flex;height:100vh;overflow:hidden}
+#scene{flex:1;min-width:0;position:relative}
+#side{width:340px;overflow:auto;padding:12px;background:#141b33;box-sizing:border-box}
+h1{font-size:18px;margin:0 0 6px}h2{font-size:13px;margin:12px 0 4px;color:#9aa6c8}
+button{background:#26325c;color:inherit;border:1px solid #42528c;border-radius:6px;padding:6px 10px;margin:0 4px 4px 0;cursor:pointer;font:inherit}
+button:disabled{opacity:.35;cursor:default}button.on{background:#4f6bd8}
+#log div{padding:2px 0;border-bottom:1px solid #222c50}
+.row{display:flex;gap:6px;align-items:center}.dot{width:10px;height:10px;border-radius:50%;flex:none}
+@media(max-width:700px){body{flex-direction:column}#scene{flex:none;height:45vh}#side{width:100%;flex:1}}
+</style></head><body>
+<div id="scene"></div>
+<div id="side"><h1>Recursive: The Takeover</h1><div id="status">Connecting…</div><div id="buttons"></div><div id="players"></div><h2>Log</h2><div id="log"></div></div>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module" src="app.js"></script>
+</body></html>

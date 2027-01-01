@@ -1,1 +1,53 @@
-# recursive-the-takeover
+# Recursive: The Takeover (prototype)
+
+A Rust server runs the game. Browsers and headsets connect over WebSockets.
+
+## Run
+
+    cargo run --release
+
+Open http://127.0.0.1:8080. Claim one or more seats and start; empty seats are AI.
+For other phones or computers on your network: `BIND=0.0.0.0:8080 cargo run --release`,
+then open `http://<your-computer's-IP>:8080`. Only do this on a network you trust.
+
+WebXR needs `localhost` or HTTPS. For a headset, either forward the port over USB
+(`adb reverse tcp:8080 tcp:8080`, then open `http://localhost:8080` in the headset)
+or put an HTTPS reverse proxy in front of the server.
+
+`cargo test --release -- --nocapture` runs the rule tests and 5,000 all-AI games.
+
+## Publish on Render
+
+1. In the Render dashboard choose **New > Blueprint** and pick this repository.
+2. Apply it. Render reads `render.yaml`, builds the `Dockerfile` and gives you an HTTPS address.
+
+HTTPS means WebXR works in a headset at that address.
+
+Before sharing the address: there is one shared game with no password, so anyone who has
+the link can take a seat, and anyone seated can reset it. The game is held in memory and is
+lost on a restart or redeploy, including when a free instance sleeps.
+
+## Documents
+
+- [`docs/rules.md`](docs/rules.md): the draft rules (a copy taken at export).
+- [`docs/chat.md`](docs/chat.md): the design chat, voice call included.
+
+## Tuning (against AI-only games)
+
+- A home company takes over its country above 3 dependence (two investments).
+- Research costs 1 compute and 1 talent. Every home region supplies compute.
+- Raise tension is +1, and tension cools by 1 each round without a war.
+- AI order: defend, stop the leader, grow at home, research, take, attack, roll.
+
+## Choices the draft rules did not cover
+
+These are placeholders, not decisions:
+
+- Containment share: a quarter of each resource, rounded up.
+- A lone rival cannot bail.
+- Starting and base income, action costs, region stability (neutral 3, owned 4, home 5).
+- Investing adds 2 dependence; it reaches only regions next to yours (or your home).
+- One event per round. Tension resets to 4 after a war round.
+- After round 8, ties on regions go to the larger stockpile.
+- AI players in a war attack when they cannot flip a region.
+- One game per server; anyone seated can reset it.

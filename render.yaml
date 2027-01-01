@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: recursive-the-takeover
+    runtime: docker
+    plan: free
+    healthCheckPath: /
