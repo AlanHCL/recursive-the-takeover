@@ -178,9 +178,9 @@ If two targets tie, roll to choose between them. AI countries never raise loyalt
 
 These come from 5,000 simulated games between AI players only, so people may play differently.
 
-- Games are long: a typical one takes about 26 rounds, well over the hour we want.
+- Games are long: a typical one takes about 23 rounds, well over the hour we want.
 - War is meant to be rare, but it happens in about 9 games in 10.
-- The countries are uneven: Brazil wins about a third of games and Europe about one in ten.
+- The countries are uneven: Brazil wins about 6 games in 10 and India about 1 in 100.
 
 ## Ideas not in the game yet
 
