@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { LAND } from './land.js';
 
-const NAMES = {invest:'Invest',university:'Build - University',fab:'Build - Fab',research:'Research',resist:'Resist',stealchips:'Spy - Steal chips',stealtalent:'Spy - Steal talent',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
+const NAMES = {invest:'Invest',university:'Build - University',fab:'Build - Fab',research:'Research',resist:'Protect',stealchips:'Spy - Steal chips',stealtalent:'Spy - Steal talent',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
 const GIVES = {chips:'chips +2 compute',energy:'energy +1 compute',talent:'talent +1 talent',market:'market +1 money'};
 const SEATS = ['America','Europe','China','India','Gulf States','Brazil'];
 const $ = id => document.getElementById(id);
@@ -73,7 +73,7 @@ function model() {
       btn('Back', () => { picking = null; render(); });
     } else {
       lines.push(s.options.find(o => o.action === 'invest')?.targets.length
-        ? 'Click a dashed region next to yours to invest in it.' : 'You cannot invest now: it costs 1 money and 1 compute.');
+        ? 'Click a dashed region to invest in it, or to protect it if it is yours.' : 'You cannot invest now: it costs 1 money and 1 compute.');
       for (const o of s.options) {
         const single = o.targets[0]?.target === null;
         btn(NAMES[o.action],
@@ -87,11 +87,14 @@ function model() {
 
 // ---- flat board for web and mobile (the 3D board below is only seen in a headset)
 const svg = (tag, attrs, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; };
-// What a click on a region does now: the chosen action, or invest if none is chosen.
-// The server only lists regions next to yours that you can afford.
-const clickable = () => new Set(state.options?.find(o => o.action === (picking || 'invest'))?.targets.map(t => t.target));
+// What a click on a region does now: the chosen action. With none chosen, invest in a
+// neighbour, or protect your own region if rivals have points there.
+// The server only lists regions you can act on and afford.
+const targetsOf = action => state.options?.find(o => o.action === action)?.targets.map(t => t.target) ?? [];
+const clickable = () => new Set(picking ? targetsOf(picking) : [...targetsOf('invest'), ...targetsOf('resist')]);
 function pickRegion(id) {
-  if (clickable().has(id)) { send({type:'act', action:picking || 'invest', target:id}); picking = null; }
+  if (!clickable().has(id)) return;
+  send({type:'act', action:picking || (targetsOf('resist').includes(id) ? 'resist' : 'invest'), target:id}); picking = null;
 }
 const isHome = r => r.owner !== null && state.players[r.owner].home === r.id;
 const ADDS = {chips:[2, 'compute'], energy:[1, 'compute'], talent:[1, 'talent'], market:[1, 'money']};

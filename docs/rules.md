@@ -51,10 +51,7 @@ Regions are mostly won by influence, not dice combat.
 
 A rival that takes over a region takes that territory from you. You are eliminated only when you have no territories left.
 
-A country can fight back with regulation or nationalisation, but it should be quite hard.
-
-- *(Proposed)* Resisting costs political capital and risks a chip embargo or talent flight.
-- *(Proposed)* Resisting gets harder as dependence rises, so timing matters.
+A player protects a region they hold by spending money to remove rivals' points from it: one action, 1 money for each point, strongest rival first. A player who cannot pay for all the points removes as many as they can afford.
 
 ## Tension and war
 
@@ -114,7 +111,7 @@ AI players follow a fixed procedure with a six-sided die, so anyone at the table
 
 For each action, take the first rule that applies:
 
-1. **Defend:** if a rival can flip its home country next turn, resist.
+1. **Defend:** if a rival can flip its home country next turn, protect it, paying for as many points as it can.
 2. **Stop the leader:** if a rival is one step from the breakthrough, sabotage that rival.
 3. **Expand:** while it holds fewer than 4 regions, invest in the region closest to flipping.
 4. **Research:** if it can afford to, and has not already done so twice this turn.

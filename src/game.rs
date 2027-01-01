@@ -118,14 +118,17 @@ impl Game {
         (0..6).filter(|&j| j != i && r.dep[j] > 0).max_by_key(|&j| r.dep[j])
     }
 
+    fn rival_points(&self, r: &Region, i: usize) -> i32 { (0..6).filter(|&j| j != i).map(|j| r.dep[j]).sum() }
+
     pub fn cost(&self, a: Action, t: &Target) -> Cost {
         match a {
             Action::Invest => (1, 1, 0),
             Action::University | Action::Fab => (BUILD_COST, 0, 0),
             Action::Research => { let n = research_price(self.players[self.turn].progress); (0, n, n) }
+            // 1 money for each rival point removed, as far as the money goes.
             Action::Resist => {
-                let dep = match t { Target::Region(id) => { let r = self.region(id); Self::top_rival(r, self.turn).map_or(1, |j| r.dep[j]) } _ => 1 };
-                (2 + dep, 0, 1)
+                let points = match t { Target::Region(id) => self.rival_points(self.region(id), self.turn), _ => 1 };
+                (points.min(self.players[self.turn].money).max(1), 0, 0)
             }
             Action::StealChips | Action::StealTalent => (2, 0, 0),
             Action::Sabotage => (3, 0, 1),
@@ -199,9 +202,13 @@ impl Game {
             }
             (Action::Resist, Target::Region(id)) => {
                 let r = self.idx(&id);
-                if let Some(j) = Self::top_rival(&self.regions[r], me) {
-                    self.regions[r].dep[j] = (self.regions[r].dep[j] - 2).max(0);
-                    self.say(format!("{who} pushes {} back in {}.", self.name(j), self.regions[r].name));
+                // The money was worked out before paying: strongest rival first.
+                let mut left = m;
+                while let Some(j) = Self::top_rival(&self.regions[r], me).filter(|_| left > 0) {
+                    let n = left.min(self.regions[r].dep[j]);
+                    self.regions[r].dep[j] -= n;
+                    left -= n;
+                    self.say(format!("{who} removes {n} of {}'s points from {}.", self.name(j), self.regions[r].name));
                 }
             }
             (Action::StealChips, Target::Seat(j)) => {
@@ -539,6 +546,23 @@ mod tests {
         assert_eq!(g.players[0].money, 5);
         assert!(!g.act(Action::Fab, home()), "the region is full");
         assert!(!g.act(Action::University, Target::Region("chn".into())), "not yours");
+    }
+
+    #[test]
+    fn protecting_removes_as_many_rival_points_as_you_pay_for() {
+        let mut g = Game::new([true; 6], 1);
+        let r = g.idx("usw");
+        g.regions[r].dep[1] = 4;
+        g.regions[r].dep[2] = 2;
+        let home = || Target::Region("usw".into());
+        g.players[0].money = 5;
+        g.players[0].talent = 0;
+        assert!(g.act(Action::Resist, home()));
+        assert_eq!((g.players[0].money, g.regions[r].dep[1], g.regions[r].dep[2]), (0, 0, 1));
+        assert!(!g.act(Action::Resist, home()), "no money left");
+        g.players[0].money = 3;
+        assert!(g.act(Action::Resist, home()));
+        assert_eq!((g.players[0].money, g.regions[r].dep[2]), (2, 0), "pays only for what is there");
     }
 
     #[test]
