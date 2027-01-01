@@ -153,11 +153,12 @@ For each AI action, take the first rule that applies.
 1. **Defend:** if a rival could take its home with one invest, raise its loyalty, if it is below 8.
 2. **Stop the leader:** if a rival is at step 9, sabotage that rival.
 3. **Expand:** while it holds fewer than 4 regions, invest in the region closest to flipping, preferring talent on a tie.
-4. **Research:** if it can afford to, and has not already done so twice this turn.
-5. **Build:** if it can afford to and has room, build a Market if its money income is the lowest, otherwise a University if its talent income is lower than its chip income, otherwise a Fab. Build at home if there is room.
-6. **Take:** if it can flip a region now, invest there. Prefer chip regions and rivals' regions.
-7. **Attack:** during a war, seize a neighbouring region, but only if it holds more talent than its next research step costs.
-8. **Otherwise, roll the die.** If it cannot afford the result, the action is lost.
+4. **Take:** if it can flip a region now, invest there. Prefer chip regions and rivals' regions.
+5. **Build up:** if it can afford to and has room, build a Market if it has none, then a Fab if it has none, then a University if it has none. Build at home if there is room.
+6. **Research:** if it can afford to, and has not already done so twice this turn.
+7. **Build more:** if it can afford to and has room, build a Market if its money income is the lowest, otherwise a University if its talent income is lower than its chip income, otherwise a Fab. Build at home if there is room.
+8. **Attack:** during a war, seize a neighbouring region, but only if it holds more talent than its next research step costs.
+9. **Otherwise, roll the die.** If it cannot afford the result, the action is lost.
 
 | Roll | Action |
 | --- | --- |

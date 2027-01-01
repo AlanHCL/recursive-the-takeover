@@ -430,6 +430,15 @@ impl Game {
         self.end_turn();
     }
 
+    /// An AI builds at home if there is room. False if it cannot build this.
+    fn build(&mut self, what: Action) -> bool {
+        let sites = self.targets(what);
+        if sites.is_empty() { return false; }
+        let home = Target::Region(self.players[self.turn].home.into());
+        let t = if sites.contains(&home) { home } else { self.pick(sites, |_, _| 0) };
+        self.act(what, t)
+    }
+
     /// One action by the AI player rule book.
     pub fn ai_step(&mut self) {
         if !matches!(self.phase, Phase::Action) { return; }
@@ -448,20 +457,19 @@ impl Game {
             self.act(Action::Invest, t);
             return;
         }
-        if !self.targets(Action::Research).is_empty() { self.act(Action::Research, Target::None); return; }
-        // Build what it is shorter of income in, at home if there is room.
-        let (money, chips, talent) = self.income(me);
-        let build = if money < chips.min(talent) { Action::Market } else if talent < chips { Action::University } else { Action::Fab };
-        let sites = self.targets(build);
-        if !sites.is_empty() {
-            let home = Target::Region(self.players[me].home.into());
-            let t = if sites.contains(&home) { home } else { self.pick(sites, |_, _| 0) };
-            self.act(build, t);
-            return;
-        }
         let value = |g: &Game, t: &Target| match t { Target::Region(id) => { let r = g.region(id); (if r.kind == "chips" { 2 } else { 1 }) + i32::from(r.owner.is_some()) } _ => 0 };
         let flip: Vec<Target> = inv.iter().filter(|t| matches!(t, Target::Region(id) if { let r = self.region(id); r.dep[me] + 2 > r.stability })).cloned().collect();
         if !flip.is_empty() { let t = self.pick(flip, value); self.act(Action::Invest, t); return; }
+        // Build up before racing: one Market, then one Fab, then one University.
+        for build in [Action::Market, Action::Fab, Action::University] {
+            let has = self.regions.iter().any(|r| r.owner == Some(me) && match build { Action::Market => r.markets, Action::Fab => r.fabs, _ => r.universities } > 0);
+            if !has && self.build(build) { return; }
+        }
+        if !self.targets(Action::Research).is_empty() { self.act(Action::Research, Target::None); return; }
+        // Then build what it is shorter of income in.
+        let (money, chips, talent) = self.income(me);
+        let build = if money < chips.min(talent) { Action::Market } else if talent < chips { Action::University } else { Action::Fab };
+        if self.build(build) { return; }
         // It attacks only with talent to spare beyond its next research step, or wars never end.
         if self.war && self.players[me].talent > research_price(self.players[me].progress) {
             let att = self.targets(Action::Attack);
