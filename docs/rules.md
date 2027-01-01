@@ -156,8 +156,9 @@ For each AI action, take the first rule that applies.
 5. **Build up:** if it can afford to and has room, build a Market if it has none, then a Fab if it has none, then a University if it has none. Build in the region nearest home that has room: home first, then its neighbours, then further out. Never build for a resource it already produces 6 or more of a turn.
 6. **Attack:** during a war, first finish off a weak rival: if one holding 3 regions or fewer is in reach, attack it as many times as it can pay for, weakest first. Otherwise seize one neighbouring region, at most once a turn, and only if it holds more talent than its next research step costs.
 7. **Research:** if it can afford to, and has not already done so twice this turn.
-8. **Build more:** if it can afford to and has room, build a Market if its money income is the lowest, otherwise a University if its talent income is lower than its chip income, otherwise a Fab. Build in the region nearest home that has room: home first, then its neighbours, then further out. Again, only for a resource it produces fewer than 6 of.
-9. **Otherwise, roll the die.** If it cannot afford the result, the action is lost.
+8. **Build more:** if it can afford to and has room, build a Market while it earns fewer than 6 money a turn. Otherwise build a University if its talent income is lower than its chip income, or a Fab if not, only for a resource it produces fewer than 6 of. Build in the region nearest home that has room: home first, then its neighbours, then further out.
+9. **Save up:** money matters most. While it holds 4 or more regions, has room for a Market and has built none, it does not roll the die: the action is not used and it keeps its money.
+10. **Otherwise, roll the die.** If it cannot afford the result, the action is lost.
 
 | Roll | Action |
 | --- | --- |

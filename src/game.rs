@@ -503,6 +503,10 @@ impl Game {
             self.act(Action::Invest, t);
             return;
         }
+        // Save up: a settled country with room for a Market and none yet does not gamble its money on the die.
+        let saving = self.owned(me) >= GROW
+            && !self.regions.iter().any(|r| r.owner == Some(me) && r.markets > 0)
+            && self.regions.iter().any(|r| r.owner == Some(me) && r.markets + r.fabs + r.universities < BUILD_MAX);
         let value = |g: &Game, t: &Target| match t { Target::Region(id) => { let r = g.region(id); (if r.kind == "chips" { 2 } else { 1 }) + i32::from(r.owner.is_some()) } _ => 0 };
         let flip: Vec<Target> = inv.iter().filter(|t| matches!(t, Target::Region(id) if { let r = self.region(id); r.dep[me] + 2 > r.stability })).cloned().collect();
         if !flip.is_empty() {
@@ -530,10 +534,12 @@ impl Game {
             if !att.is_empty() { let t = self.pick(att, value); self.act(Action::Attack, t); return; }
         }
         if !self.targets(Action::Research).is_empty() { self.act(Action::Research, Target::None); return; }
-        // Then build what it is shorter of income in.
+        // Money first: Markets until it earns enough, then whichever of talent and chips it is shorter of.
         let (money, chips, talent) = self.income(me);
-        let build = if money < chips.min(talent) { Action::Market } else if talent < chips { Action::University } else { Action::Fab };
+        let build = if money < ENOUGH { Action::Market } else if talent < chips { Action::University } else { Action::Fab };
         if self.build(build) { return; }
+        // Saving, it does not roll: every result of the die costs money.
+        if saving { return self.pass("saves up for a Market"); }
         let (a, list) = match self.d6() {
             1..=4 => (Action::Invest, inv),
             // Spy on the most advanced rival, taking whichever it has more of.
@@ -546,17 +552,19 @@ impl Game {
             }
             _ => (Action::Push, self.targets(Action::Push)),
         };
-        if list.is_empty() {
-            self.say(format!("{} cannot afford that and passes.", self.name(me)));
-            self.actions -= 1;
-            if self.actions == 0 { self.end_turn(); }
-            return;
-        }
+        if list.is_empty() { return self.pass("cannot afford that and passes"); }
         let t = self.pick(list, |g, t| match (a, t) {
             (Action::Invest, Target::Region(id)) => { let r = g.region(id); r.dep[me] - r.stability }
             _ => 0,
         });
         self.act(a, t);
+    }
+
+    /// An AI's action goes unused.
+    fn pass(&mut self, why: &str) {
+        self.say(format!("{} {why}.", self.name(self.turn)));
+        self.actions -= 1;
+        if self.actions == 0 { self.end_turn(); }
     }
 
     /// Highest score wins; ties are rolled off.
@@ -703,6 +711,16 @@ mod tests {
         let bought = g.region(home).markets;
         let paid = g.regions.iter().any(|r| r.kind == "market" && r.dep[0] > 0 || r.owner == Some(0) && r.kind == "market" && r.id != home);
         assert!(bought == 1 || paid, "a Market at home, unless it moved into a market region");
+    }
+
+    #[test]
+    fn an_ai_with_no_market_saves_its_money_instead_of_rolling() {
+        let mut g = Game::new([false; N], 1);
+        for id in ["use", "can", "mex"] { let r = g.idx(id); g.regions[r].owner = Some(0); }
+        (g.players[0].money, g.players[0].compute, g.players[0].talent) = (3, 0, 0);
+        for _ in 0..3 { g.ai_step(); }
+        assert_eq!(g.players[0].money, 3, "nothing spent");
+        assert_eq!(g.turn, 1, "the three actions are used up");
     }
 
     #[test]
