@@ -149,6 +149,8 @@ For each AI action, take the first rule that applies.
 
 1. **Defend:** if a rival could take its home with one invest, raise its loyalty, if it is below 8.
 2. **Stop the leader:** if a rival is at step 9, sabotage that rival.
+**Before rules 3 and 4:** if the region it is about to invest in gives no money, and it can afford a Market and its home has no building, it builds a Market at home instead.
+
 3. **Expand:** while it holds fewer than 4 regions, invest in the region closest to flipping, preferring talent on a tie.
 4. **Take:** if it can flip a region now, invest there. Prefer chip regions and rivals' regions.
 5. **Build up:** if it can afford to and has room, build a Market if it has none, then a Fab if it has none, then a University if it has none. Build in the region nearest home that has room: home first, then its neighbours, then further out. Never build for a resource it already produces 6 or more of a turn.

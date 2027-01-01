@@ -465,6 +465,14 @@ impl Game {
         steps
     }
 
+    /// Rather than expand into a region that brings no money, an AI first builds a Market at home, if it can.
+    fn market_at_home_instead(&mut self, expand: &Target) -> bool {
+        let home = Target::Region(self.players[self.turn].home.into());
+        let pays = matches!(expand, Target::Region(id) if self.region(id).kind == "market");
+        if pays || !self.targets(Action::Market).contains(&home) { return false; }
+        self.act(Action::Market, home)
+    }
+
     /// An AI builds as near home as there is room, and only what it produces fewer than 6 of. False if it does not build.
     fn build(&mut self, what: Action) -> bool {
         let (money, chips, talent) = self.income(self.turn);
@@ -491,12 +499,17 @@ impl Game {
         let inv = self.targets(Action::Invest);
         if self.owned(me) < GROW && !inv.is_empty() {
             let t = self.pick(inv, |g, t| match t { Target::Region(id) => { let r = g.region(id); (r.dep[me] - r.stability) * 10 + i32::from(r.kind == "talent") } _ => 0 });
+            if self.market_at_home_instead(&t) { return; }
             self.act(Action::Invest, t);
             return;
         }
         let value = |g: &Game, t: &Target| match t { Target::Region(id) => { let r = g.region(id); (if r.kind == "chips" { 2 } else { 1 }) + i32::from(r.owner.is_some()) } _ => 0 };
         let flip: Vec<Target> = inv.iter().filter(|t| matches!(t, Target::Region(id) if { let r = self.region(id); r.dep[me] + 2 > r.stability })).cloned().collect();
-        if !flip.is_empty() { let t = self.pick(flip, value); self.act(Action::Invest, t); return; }
+        if !flip.is_empty() {
+            let t = self.pick(flip, value);
+            if !self.market_at_home_instead(&t) { self.act(Action::Invest, t); }
+            return;
+        }
         // Build up before racing: one Market, then one Fab, then one University.
         for build in [Action::Market, Action::Fab, Action::University] {
             let has = self.regions.iter().any(|r| r.owner == Some(me) && match build { Action::Market => r.markets, Action::Fab => r.fabs, _ => r.universities } > 0);
@@ -679,6 +692,17 @@ mod tests {
         g.ai_step();
         g.ai_step();
         assert!(g.players[1].out, "both its regions taken");
+    }
+
+    #[test]
+    fn an_ai_builds_a_market_at_home_before_expanding_for_no_money() {
+        let mut g = Game::new([false; N], 1);
+        g.players[0].money = BUILD_COST;
+        g.ai_step();
+        let home = g.players[0].home;
+        let bought = g.region(home).markets;
+        let paid = g.regions.iter().any(|r| r.kind == "market" && r.dep[0] > 0 || r.owner == Some(0) && r.kind == "market" && r.id != home);
+        assert!(bought == 1 || paid, "a Market at home, unless it moved into a market region");
     }
 
     #[test]
