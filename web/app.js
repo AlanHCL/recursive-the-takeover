@@ -58,7 +58,7 @@ function model() {
     else {
       lines.push(`${label(s.players[seat])}: bid in secret. Each point costs 2 money, 1 compute and 1 talent.`);
       const q = s.players[seat];
-      for (let n = 0; n <= Math.min(4, Math.floor(q.money / 2), q.compute, q.talent); n++) btn(`Bid ${n}`, () => send({type:'bid', seat, bid:n}), true, false, {money:2 * n, compute:n, talent:n});
+      for (let n = 0; n <= Math.min(12, Math.floor(q.money / 2), q.compute, q.talent); n++) btn(`Bid ${n}`, () => send({type:'bid', seat, bid:n}), true, false, {money:2 * n, compute:n, talent:n});
     }
   } else if (!s.mine.includes(s.turn)) {
     lines.push(`${label(p)} is playing…`);

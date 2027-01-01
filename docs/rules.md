@@ -130,7 +130,7 @@ Tension never goes above 10 or below 0. Once it reaches 10 in peacetime, an even
 When a country reaches step 10, the others get one last chance to stop it with a combined cyber attack.
 
 1. Players negotiate openly. No promise is binding.
-2. Each rival secretly bids 0 to 4 points. Each point costs 2 money, 1 chip and 1 talent, so you can bid only what you can pay for.
+2. Each rival secretly bids 0 to 12 points. Each point costs 2 money, 1 chip and 1 talent, so you can bid only what you can pay for.
 3. All bids are revealed at once, and everyone pays their bid.
 4. Add the bids and divide by 4, ignoring any remainder. The leader moves back that many steps.
 
@@ -140,7 +140,7 @@ When a country reaches step 10, the others get one last chance to stop it with a
 | 4 to 7 | Moves back 1 step |
 | 8 to 11 | Moves back 2 steps |
 | 12 to 15 | Moves back 3 steps |
-| 16 | Moves back 4 steps |
+| 16 or more | Moves back 1 step for every 4, no further than step 0 |
 
 An attack that lands also ends the leader's turn. Nobody is eliminated, and play continues.
 
@@ -166,11 +166,11 @@ For each AI action, take the first rule that applies.
 
 If two targets tie, roll to choose between them. AI countries raise loyalty only to defend their home.
 
-**Cyber attack:** each AI rival rolls once, after the people have bid, and bids one less than the roll: a 1 bids nothing, and a 5 or 6 bids 4. It bids less if it cannot pay. In the first cyber attack of the game, each AI bids 1 less than that.
+**Cyber attack:** each AI rival rolls a 12-sided die once, after the people have bid, and bids the number rolled. It bids less if it cannot pay. In the first cyber attack of the game, each AI bids 1 less than its roll.
 
 ## In the box
 
-*(Proposed)* Map board, region and point tokens, loyalty and building tokens, resource counters, a track marker for each country, a tension marker, bid cards numbered 0 to 4 for each country, one six-sided die and this rule book.
+*(Proposed)* Map board, region and point tokens, loyalty and building tokens, resource counters, a track marker for each country, a tension marker, bid cards numbered 0 to 12 for each country, one six-sided die, one 12-sided die and this rule book.
 
 ## Open questions
 

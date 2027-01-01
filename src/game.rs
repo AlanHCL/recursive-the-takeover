@@ -7,7 +7,7 @@ pub const TOP: i32 = 10;
 /// How many countries play.
 pub const N: usize = 5;
 /// The most a rival can bid in a cyber attack, and how many bid points it takes to knock one step off.
-pub const BID_MAX: i32 = 4;
+pub const BID_MAX: i32 = 12;
 const PER_STEP: i32 = 4;
 /// Money each bid point costs, on top of 1 compute and 1 talent.
 const BID_MONEY: i32 = 2;
@@ -126,6 +126,7 @@ impl Game {
     pub fn owned(&self, i: usize) -> usize { self.regions.iter().filter(|r| r.owner == Some(i)).count() }
     fn name(&self, i: usize) -> &'static str { self.players[i].label() }
     fn d6(&mut self) -> u32 { self.rng.random_range(1..=6) }
+    fn d12(&mut self) -> u32 { self.rng.random_range(1..=12) }
 
     fn refresh(&mut self) {
         for r in &mut self.regions {
@@ -419,10 +420,9 @@ impl Game {
         let (leader, rivals, mut bids) = (c.leader, c.rivals.clone(), c.bids.clone());
         for &i in &rivals {
             if !bids.contains_key(&i) {
-                // One less than the die, so 1 sits out and 5 or 6 bid the most.
-                // The game's first attack is a soft one: each bids 1 less.
-                let roll = (self.d6() as i32 - 1).min(BID_MAX);
-                let bid = if self.triggered == 1 { (roll - 1).max(0) } else { roll }.min(self.max_bid(i));
+                // It bids what it rolls on a 12-sided die. The game's first attack is a soft one: each bids 1 less.
+                let roll = self.d12() as i32;
+                let bid = if self.triggered == 1 { roll - 1 } else { roll }.min(self.max_bid(i));
                 bids.insert(i, bid);
             }
         }
@@ -434,7 +434,7 @@ impl Game {
             self.say(format!("{} bids {n}.", self.name(i)));
         }
         let total: i32 = bids.values().sum();
-        let steps = total / PER_STEP;
+        let steps = (total / PER_STEP).min(self.players[leader].progress);
         if steps == 0 { return self.finish(leader, "the cyber attack failed"); }
         self.players[leader].progress -= steps;
         self.say(format!("Cyber attack of {total}: {} loses {steps} step{}.", self.name(leader), if steps == 1 { "" } else { "s" }));
@@ -597,7 +597,7 @@ mod tests {
             g.players[0].talent = research_price(9);
             for p in &mut g.players[1..] { p.money = 8; p.compute = 4; p.talent = 4; }
             assert!(g.act(Action::Research, Target::None));
-            assert!(!g.bid(1, 5), "four at most");
+            assert!(!g.bid(1, 13), "twelve at most");
             for (n, &bid) in bids.iter().enumerate() { assert!(g.bid(n + 1, bid)); }
             assert!(!g.players[0].out);
             assert_eq!(matches!(g.phase, Phase::Over(0)), steps == 0);
