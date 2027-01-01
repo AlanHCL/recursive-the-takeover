@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { LAND } from './land.js';
 
-const NAMES = {invest:'Invest',university:'Build - University',fab:'Build - Fab',research:'Research',resist:'Protect - Remove rivals',fortify:'Protect - Raise loyalty',stealchips:'Spy - Steal chips',stealtalent:'Spy - Steal talent',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
+const NAMES = {invest:'Invest',university:'Build - University',fab:'Build - Fab',market:'Build - Market',research:'Research',resist:'Protect - Remove rivals',fortify:'Protect - Raise loyalty',stealchips:'Spy - Steal chips',stealtalent:'Spy - Steal talent',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
 // How the actions are grouped in the side menu.
-const GROUPS = {invest:'Territory', resist:'Territory', fortify:'Territory', attack:'Territory', university:'Grow', fab:'Grow', research:'Grow',
+const GROUPS = {invest:'Territory', resist:'Territory', fortify:'Territory', attack:'Territory', university:'Grow', fab:'Grow', market:'Grow', research:'Grow',
   stealchips:'Rivals', stealtalent:'Rivals', sabotage:'Rivals', push:'Rivals'};
 const GIVES = {chips:'chips +2 compute',energy:'energy +1 compute',talent:'talent +1 talent',market:'market +1 money'};
 const SEATS = ['America','Europe','China','India','Gulf States','Brazil'];
@@ -145,7 +145,7 @@ function drawMap() {
       loyalty(r));
     if (r.owner !== null) tile.classList.add('owned');
     // Buildings sit on the top edge, above the name.
-    [...Array(r.universities).fill(['uni', 'University']), ...Array(r.fabs).fill(['fab', 'Fab'])].forEach(([id, name], n) => {
+    [...Array(r.universities).fill(['uni', 'University']), ...Array(r.fabs).fill(['fab', 'Fab']), ...Array(r.markets).fill(['market', 'Market'])].forEach(([id, name], n) => {
       const mark = svg('svg', {x:-60 + n * 32, y:-50, width:30, height:30, role:'img', 'aria-label':name});
       mark.append(svg('title', {}, name), svg('use', {href:`#i-${id}`}));
       tile.append(mark);
@@ -161,14 +161,15 @@ function drawMap() {
   $('map').replaceChildren(map);
   return map;
 }
+const BUILDINGS = {universities:'University', fabs:'Fab', markets:'Market'};
 // Where a player's next income comes from, one entry per resource (both views use this).
 function incomeData(i) {
   const s = state, kinds = {money:['market'], compute:['chips', 'energy'], talent:['talent']};
   return RES.map((res, k) => {
     const held = s.regions.filter(r => r.owner === i && (isHome(r) || kinds[res].includes(r.kind)));
     const parts = held.map(r => `${!isHome(r) && r.kind === 'chips' ? 2 : 1} ${r.name}`);
-    const key = {compute:'fabs', talent:'universities'}[res];
-    for (const r of s.regions) if (r.owner === i && r[key]) parts.push(`${r[key]} ${res === 'talent' ? 'University' : 'Fab'} in ${r.name}`);
+    const key = {money:'markets', compute:'fabs', talent:'universities'}[res];
+    for (const r of s.regions) if (r.owner === i && r[key]) parts.push(`${r[key]} ${BUILDINGS[key]} in ${r.name}`);
     const more = s.regions.filter(r => r.owner !== i && !isHome(r) && kinds[res].includes(r.kind)).map(r => r.name);
     const extra = res === 'money' ? s.bonus[s.players[i].progress] : 0;
     if (extra) parts.push(`${extra} for being at step ${s.players[i].progress}`);

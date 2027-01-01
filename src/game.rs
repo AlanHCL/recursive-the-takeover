@@ -30,8 +30,8 @@ const SEATS: [(&str, &str, &str); 6] = [
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Action { Invest, University, Fab, Research, Resist, Fortify, StealChips, StealTalent, Sabotage, Push, Attack }
-pub const ACTIONS: [Action; 11] = [Action::Invest, Action::University, Action::Fab, Action::Research, Action::Resist, Action::Fortify, Action::StealChips, Action::StealTalent, Action::Sabotage, Action::Push, Action::Attack];
+pub enum Action { Invest, University, Fab, Market, Research, Resist, Fortify, StealChips, StealTalent, Sabotage, Push, Attack }
+pub const ACTIONS: [Action; 12] = [Action::Invest, Action::University, Action::Fab, Action::Market, Action::Research, Action::Resist, Action::Fortify, Action::StealChips, Action::StealTalent, Action::Sabotage, Action::Push, Action::Attack];
 
 /// A region id, a seat number, or nothing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -39,7 +39,7 @@ pub const ACTIONS: [Action; 11] = [Action::Invest, Action::University, Action::F
 pub enum Target { None, Seat(usize), Region(String) }
 
 #[derive(Serialize)]
-pub struct Region { pub id: &'static str, pub name: &'static str, pub x: i32, pub y: i32, pub kind: &'static str, pub owner: Option<usize>, pub dep: [i32; 6], pub stability: i32, pub universities: i32, pub fabs: i32, pub fortified: i32 }
+pub struct Region { pub id: &'static str, pub name: &'static str, pub x: i32, pub y: i32, pub kind: &'static str, pub owner: Option<usize>, pub dep: [i32; 6], pub stability: i32, pub universities: i32, pub fabs: i32, pub markets: i32, pub fortified: i32 }
 
 #[derive(Serialize)]
 pub struct Player { pub country: &'static str, pub home: &'static str, pub color: &'static str, pub human: bool, pub progress: i32, pub money: i32, pub compute: i32, pub talent: i32, pub out: bool }
@@ -81,13 +81,13 @@ pub fn money_bonus(progress: i32) -> i32 { if progress > 4 { (progress - 3) / 2 
 /// The most loyalty Protect can raise a region to.
 const LOYALTY_MAX: i32 = 8;
 const CHIP_COMPUTE: i32 = 2;
-/// Money for a University or a Fab, and how many of the two together a region can hold.
+/// Money for a building, and how many buildings of any kind a region can hold.
 const BUILD_COST: i32 = 5;
 const BUILD_MAX: i32 = 2;
 
 impl Game {
     pub fn new(humans: [bool; 6], seed: u64) -> Game {
-        let regions = REGIONS.iter().map(|&(id, name, x, y, kind)| Region { id, name, x, y, kind, owner: None, dep: [0; 6], stability: 3, universities: 0, fabs: 0, fortified: 0 }).collect();
+        let regions = REGIONS.iter().map(|&(id, name, x, y, kind)| Region { id, name, x, y, kind, owner: None, dep: [0; 6], stability: 3, universities: 0, fabs: 0, markets: 0, fortified: 0 }).collect();
         let players = SEATS.iter().enumerate().map(|(i, &(country, home, color))| Player {
             country, home, color, human: humans[i], progress: 0, money: 1, compute: 1, talent: 1, out: false,
         }).collect();
@@ -127,7 +127,7 @@ impl Game {
     pub fn cost(&self, a: Action, t: &Target) -> Cost {
         match a {
             Action::Invest => (1, 1, 0),
-            Action::University | Action::Fab => (BUILD_COST, 0, 0),
+            Action::University | Action::Fab | Action::Market => (BUILD_COST, 0, 0),
             Action::Research => { let n = research_price(self.players[self.turn].progress); (0, n, n) }
             // 1 money for each rival point removed, as far as the money goes.
             Action::Resist => {
@@ -150,7 +150,7 @@ impl Game {
         let ids = |f: &dyn Fn(&Region) -> bool| self.regions.iter().filter(|r| f(r)).map(|r| Target::Region(r.id.into())).collect::<Vec<_>>();
         let list = match a {
             Action::Invest => ids(&|r| self.near(me, r) && r.owner != Some(me)),
-            Action::University | Action::Fab => ids(&|r| r.owner == Some(me) && r.universities + r.fabs < BUILD_MAX),
+            Action::University | Action::Fab | Action::Market => ids(&|r| r.owner == Some(me) && r.universities + r.fabs + r.markets < BUILD_MAX),
             Action::Research => if self.researched < 2 && p.progress < TOP { vec![Target::None] } else { vec![] },
             Action::Fortify => ids(&|r| r.owner == Some(me) && r.stability < LOYALTY_MAX),
             Action::Resist => ids(&|r| r.owner == Some(me) && Self::top_rival(r, me).is_some()),
@@ -213,6 +213,11 @@ impl Game {
                 self.refresh();
                 self.say(format!("{who} raises loyalty in {} to {}.", self.regions[r].name, self.regions[r].stability));
             }
+            (Action::Market, Target::Region(id)) => {
+                let r = self.idx(&id);
+                self.regions[r].markets += 1;
+                self.say(format!("{who} builds a Market in {}.", self.regions[r].name));
+            }
             (Action::Resist, Target::Region(id)) => {
                 let r = self.idx(&id);
                 // The money was worked out before paying: strongest rival first.
@@ -266,6 +271,7 @@ impl Game {
             // Buildings add to whoever holds the region.
             t += r.universities;
             c += r.fabs;
+            m += r.markets;
             // Every home supplies one of each, so no seat starts ahead.
             if r.id == self.players[i].home { m += 1; c += 1; t += 1; continue; }
             match r.kind { "market" => m += 1, "talent" => t += 1, "chips" => c += CHIP_COMPUTE, _ => c += 1 }
@@ -414,8 +420,8 @@ impl Game {
         }
         if !self.targets(Action::Research).is_empty() { self.act(Action::Research, Target::None); return; }
         // Build what it is shorter of income in, at home if there is room.
-        let (_, chips, talent) = self.income(me);
-        let build = if talent < chips { Action::University } else { Action::Fab };
+        let (money, chips, talent) = self.income(me);
+        let build = if money < chips.min(talent) { Action::Market } else if talent < chips { Action::University } else { Action::Fab };
         let sites = self.targets(build);
         if !sites.is_empty() {
             let home = Target::Region(self.players[me].home.into());
@@ -559,6 +565,11 @@ mod tests {
         assert_eq!(g.income(0), (1, chips + 1, talent + 1));
         assert_eq!(g.players[0].money, 5);
         assert!(!g.act(Action::Fab, home()), "the region is full");
+        assert!(!g.act(Action::Market, home()), "any building fills a place");
+        g.players[0].money = 5;
+        let money = g.income(0).0;
+        assert!(g.act(Action::Market, Target::Region("can".into())) || g.regions[g.idx("can")].owner != Some(0));
+        assert!(g.income(0).0 >= money);
         assert!(!g.act(Action::University, Target::Region("chn".into())), "not yours");
     }
 
