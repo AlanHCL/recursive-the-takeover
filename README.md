@@ -7,6 +7,9 @@ A Rust server runs the game. Browsers and headsets connect over WebSockets.
     cargo run --release
 
 Open http://127.0.0.1:8080. Claim one or more seats and start; empty seats are AI.
+
+Opening the plain address gives you your own game. To play together, send the others your
+invite link (the address with `#code` on the end). Latecomers can take over an AI seat.
 For other phones or computers on your network: `BIND=0.0.0.0:8080 cargo run --release`,
 then open `http://<your-computer's-IP>:8080`. Only do this on a network you trust.
 
@@ -23,9 +26,9 @@ or put an HTTPS reverse proxy in front of the server.
 
 HTTPS means WebXR works in a headset at that address.
 
-Before sharing the address: there is one shared game with no password, so anyone who has
-the link can take a seat, and anyone seated can reset it. The game is held in memory and is
-lost on a restart or redeploy, including when a free instance sleeps.
+Before sharing an invite link: there is no password, so anyone who has it can take a free
+seat, and anyone seated can reset that game. Games are held in memory and are lost on a
+restart or redeploy, including when a free instance sleeps. An empty game expires after an hour.
 
 ## Documents
 
@@ -52,4 +55,4 @@ These are placeholders, not decisions:
 - One event per round. Tension resets to 4 after a war round.
 - After round 8, ties on regions go to the larger stockpile.
 - AI players in a war attack when they cannot flip a region.
-- One game per server; anyone seated can reset it.
+- Anyone seated in a game can reset it.

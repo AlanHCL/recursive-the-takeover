@@ -11,9 +11,14 @@ let token = sessionStorage.getItem('takeoff');
 if (!token) { token = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'); sessionStorage.setItem('takeoff', token); }
 let state = null, picking = null, ws;
 const send = m => ws.readyState === 1 && ws.send(JSON.stringify(m));
+// The part of the address after # names the game. No code means a fresh game of your own.
+const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+const validCode = c => /^[a-z0-9]{4,32}$/i.test(c);
+if (!validCode(location.hash.slice(1))) history.replaceState(null, '', '#' + newCode());
+addEventListener('hashchange', () => location.reload());
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => send({type:'hello', token});
+  ws.onopen = () => send({type:'hello', token, room:location.hash.slice(1)});
   ws.onmessage = e => { const next = JSON.parse(e.data); if (!next.options?.some(o => o.action === picking && o.targets.length)) picking = null; state = next; render(); };
   ws.onclose = () => { $('status').textContent = 'Disconnected. Retrying…'; setTimeout(connect, 1000); };
 }
@@ -34,6 +39,11 @@ function model() {
     return {lines, buttons};
   }
   const p = s.players[s.turn];
+  // Anyone without a seat can take one over from the AI.
+  if (!s.mine.length && s.phase === 'action') {
+    lines.push('You are watching. Take a seat to play:');
+    s.players.forEach((q, i) => { if (!s.taken[i] && !q.out) btn(`Play ${q.country}`, () => send({type:'claim', seat:i})); });
+  }
   lines.push(`Round ${s.round}/${s.rounds}   Tension ${s.tension}/10${s.war ? '   WAR' : ''}`);
   if (s.phase === 'over') {
     lines.push(`${label(s.players[s.winner])} wins!`);
@@ -259,9 +269,16 @@ function render() {
     drawBoard();
     drawTrack();
     $('log').append(...state.log.map(l => el('div', l)));
-    if (state.mine.length === 0) $('buttons').append(el('button', 'Back to lobby', {onclick:() => send({type:'reset'}), disabled:state.players.some(p => p.human)}));
+    if (state.mine.length === 0 && !state.players.some(p => p.human)) $('buttons').append(el('button', 'Back to lobby', {onclick:() => send({type:'reset'})}));
   }
+  drawInvite();
   drawPanel(m);
+}
+function drawInvite() {
+  const here = state.people === 1 ? 'Only you are here.' : `${state.people} browsers are here.`;
+  const copy = el('button', 'Copy invite link', {onclick:() => navigator.clipboard?.writeText(location.href).then(() => { copy.textContent = 'Copied'; })});
+  const fresh = el('button', 'New separate game', {onclick:() => { location.hash = newCode(); }});
+  $('invite').replaceChildren(el('div', `Game ${location.hash.slice(1)}. ${here}`), copy, fresh, el('small', location.href));
 }
 
 // ---- input

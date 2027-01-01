@@ -7,6 +7,7 @@ body{margin:0;background:#0b1020;color:#e8ecf8;font:14px system-ui,sans-serif;di
 .lane{display:grid;grid-template-columns:minmax(76px,130px) repeat(3,minmax(44px,70px)) repeat(11,minmax(0,1fr));gap:2px;margin-bottom:2px;align-items:stretch}
 .lane b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px}.lane.now b{text-decoration:underline}.lane.out{opacity:.4}.caption{font-size:12px;color:#9aa6c8;margin-bottom:3px}
 .num{text-align:center;font-weight:700;font-size:14px;white-space:nowrap}b.num{font-size:12px}.num small{font-weight:400;font-size:11px;color:#8fd6a8}
+#invite{margin:10px 0;color:#c5cde6}#invite small{display:block;word-break:break-all;color:#9aa6c8}
 #income div{margin-bottom:6px}#income small{display:block;color:#9aa6c8}
 .cell{background:#1c2647;border-radius:3px;text-align:center;min-height:18px;font-weight:700;color:#fff;text-shadow:0 0 3px #000}
 .cell small{display:block;font-weight:400;color:#aeb9da}
@@ -23,7 +24,7 @@ details p{margin:6px 0;color:#c5cde6}summary{cursor:pointer;margin-top:10px}
 @media(max-width:700px){body{flex-direction:column}#scene{flex:none;height:55vh}.cell small,.num small{display:none}.lane{grid-template-columns:70px repeat(3,26px) repeat(11,minmax(0,1fr));gap:1px}b.num{font-size:0}b.num::first-letter{font-size:11px}b.num{display:block}#side{width:100%;flex:1}}
 </style></head><body>
 <div id="scene"><div id="track"></div><div id="map"></div></div>
-<div id="side"><h1>Recursive: The Takeover</h1><div id="status">Connecting…</div><div id="buttons"></div><div id="income"></div><details open><summary><b>How to play</b></summary>
+<div id="side"><h1>Recursive: The Takeover</h1><div id="status">Connecting…</div><div id="buttons"></div><div id="invite"></div><div id="income"></div><details open><summary><b>How to play</b></summary>
 <p>Race to step 10 on the breakthrough track above the map. You have 3 actions a turn.</p>
 <p><b>Compute and talent</b> pay for research, and it gets dearer as you climb. <b>Money</b> (with compute) pays for investing.</p>
 <p>You only get what your regions give, at the start of your turn. Your home gives 1 money, 1 compute and 1 talent. Elsewhere: chips +2 compute, energy +1 compute, talent +1 talent, market +1 money. A neutral region falls to one invest.</p>

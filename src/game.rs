@@ -300,6 +300,13 @@ impl Game {
         self.resolve_if_ready();
     }
 
+    /// A person takes over an AI seat, or hands it back, during normal play.
+    pub fn set_human(&mut self, seat: usize, human: bool) -> bool {
+        if !matches!(self.phase, Phase::Action) || self.players.get(seat).map_or(true, |p| p.out) { return false; }
+        self.players[seat].human = human;
+        true
+    }
+
     /// Humans choose first, in any order. Returns false if this seat has no choice to make.
     pub fn vote(&mut self, seat: usize, commit: bool) -> bool {
         let stock = self.players.get(seat).map_or(0, |p| p.stock());

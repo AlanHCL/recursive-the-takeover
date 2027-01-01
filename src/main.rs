@@ -6,20 +6,45 @@ use futures_util::{SinkExt, StreamExt};
 use game::{Action, Game, Phase, Target, ACTIONS, LINKS, ROUNDS, TOP};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::{sync::{Arc, Mutex}, time::Duration};
+use std::{collections::HashMap, sync::{Arc, Mutex}, time::{Duration, Instant}};
 use tokio::sync::broadcast;
 use tower_http::services::ServeDir;
 
+/// One game and the people in it.
 #[derive(Default)]
-struct Room { seats: [Option<String>; 6], game: Option<Game> }
+struct Room { seats: [Option<String>; 6], game: Option<Game>, connected: usize, empty_since: Option<Instant> }
+
+/// Games by invite code. Memory is bounded: empty games expire and the count is capped.
+type Rooms = HashMap<String, Room>;
+const MAX_ROOMS: usize = 500;
+const EMPTY_LIFETIME: Duration = Duration::from_secs(60 * 60);
+
+fn join(rooms: &mut Rooms, code: &str) -> bool {
+    if !rooms.contains_key(code) && rooms.len() >= MAX_ROOMS {
+        // Make space by dropping the game that has been empty longest.
+        let stale = rooms.iter().filter(|(_, r)| r.connected == 0).min_by_key(|(_, r)| r.empty_since).map(|(k, _)| k.clone());
+        match stale { Some(k) => { rooms.remove(&k); } None => return false }
+    }
+    let room = rooms.entry(code.into()).or_default();
+    room.connected += 1;
+    room.empty_since = None;
+    true
+}
+
+fn leave(rooms: &mut Rooms, code: &str) {
+    if let Some(room) = rooms.get_mut(code) {
+        room.connected = room.connected.saturating_sub(1);
+        if room.connected == 0 { room.empty_since = Some(Instant::now()); }
+    }
+}
 
 #[derive(Clone)]
-struct App { room: Arc<Mutex<Room>>, changed: broadcast::Sender<()> }
+struct App { rooms: Arc<Mutex<Rooms>>, changed: broadcast::Sender<()> }
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 enum Msg {
-    Hello { token: String },
+    Hello { token: String, room: String },
     Claim { seat: usize },
     Release { seat: usize },
     Start,
@@ -35,8 +60,13 @@ impl Room {
     fn apply(&mut self, token: &str, msg: Msg) {
         let seated = self.seats.iter().any(|s| s.as_deref() == Some(token));
         match msg {
-            Msg::Claim { seat } if self.game.is_none() && seat < 6 && self.seats[seat].is_none() => self.seats[seat] = Some(token.into()),
-            Msg::Release { seat } if self.game.is_none() && self.mine(token, seat) => self.seats[seat] = None,
+            // Seats can be taken in the lobby, or from the AI while a game is running.
+            Msg::Claim { seat } if seat < 6 && self.seats[seat].is_none() => {
+                if self.game.as_mut().map_or(true, |g| g.set_human(seat, true)) { self.seats[seat] = Some(token.into()); }
+            }
+            Msg::Release { seat } if self.mine(token, seat) => {
+                if self.game.as_mut().map_or(true, |g| g.set_human(seat, false)) { self.seats[seat] = None; }
+            }
             // With nobody seated anyone may start, to watch six AI players.
             Msg::Start if self.game.is_none() && (seated || self.seats.iter().all(Option::is_none)) => {
                 let humans = std::array::from_fn(|i| self.seats[i].is_some());
@@ -51,7 +81,7 @@ impl Room {
                 if turn.is_some_and(|t| self.mine(token, t)) { if let Some(g) = &mut self.game { g.end_turn(); } }
             }
             Msg::Vote { seat, commit } if self.mine(token, seat) => { if let Some(g) = &mut self.game { g.vote(seat, commit); } }
-            Msg::Reset => { let all_ai = self.seats.iter().all(Option::is_none); if seated || all_ai { *self = Room::default(); } }
+            Msg::Reset => { let all_ai = self.seats.iter().all(Option::is_none); if seated || all_ai { self.game = None; self.seats = Default::default(); } }
             _ => {}
         }
     }
@@ -60,7 +90,7 @@ impl Room {
     fn view(&self, token: &str) -> Value {
         let mine: Vec<usize> = (0..6).filter(|&i| self.mine(token, i)).collect();
         let taken: Vec<bool> = self.seats.iter().map(Option::is_some).collect();
-        let Some(g) = &self.game else { return json!({"lobby": true, "mine": mine, "taken": taken}) };
+        let Some(g) = &self.game else { return json!({"lobby": true, "mine": mine, "taken": taken, "people": self.connected}) };
         let (phase, contain, winner) = match &g.phase {
             Phase::Action => ("action", Value::Null, None),
             Phase::Contain(c) => {
@@ -76,7 +106,7 @@ impl Room {
                 options.push(json!({"action": a, "targets": targets}));
             }
         }
-        json!({"lobby": false, "mine": mine, "phase": phase, "contain": contain, "winner": winner, "options": options,
+        json!({"lobby": false, "mine": mine, "taken": taken, "people": self.connected, "phase": phase, "contain": contain, "winner": winner, "options": options,
             "round": g.round, "rounds": ROUNDS, "top": TOP, "turn": g.turn, "actions": g.actions, "tension": g.tension, "war": g.war,
             "income": (0..6).map(|i| g.income(i)).collect::<Vec<_>>(), "prices": (0..TOP).map(game::research_price).collect::<Vec<_>>(),
             "regions": g.regions, "players": g.players, "links": LINKS, "log": g.log})
@@ -95,40 +125,63 @@ async fn upgrade(ws: WebSocketUpgrade, headers: HeaderMap, State(app): State<App
 async fn client(socket: WebSocket, app: App) {
     let (mut tx, mut rx) = socket.split();
     let mut changed = app.changed.subscribe();
-    let mut token: Option<String> = None;
+    // Who this connection is, and which game it is in.
+    let mut who: Option<(String, String)> = None;
+    let mut sent = String::new();
     loop {
         tokio::select! {
             incoming = rx.next() => {
                 let Some(Ok(message)) = incoming else { break };
                 let Message::Text(text) = message else { continue };
                 let Ok(msg) = serde_json::from_str::<Msg>(&text) else { continue };
-                match (msg, &token) {
-                    (Msg::Hello { token: t }, _) if !t.is_empty() => token = Some(t),
-                    (msg, Some(t)) => app.room.lock().expect("room lock").apply(t, msg),
+                let mut rooms = app.rooms.lock().expect("room lock");
+                match (msg, &who) {
+                    (Msg::Hello { token, room }, None) if !token.is_empty() && valid_code(&room) => {
+                        if !join(&mut rooms, &room) { break }
+                        who = Some((token, room));
+                    }
+                    (Msg::Hello { .. }, _) => continue,
+                    (msg, Some((token, code))) => if let Some(room) = rooms.get_mut(code) { room.apply(token, msg) },
                     _ => continue,
                 }
                 let _ = app.changed.send(());
             }
+            // A lagging client only needs the latest state, so missed notices are fine.
             r = changed.recv() => if matches!(r, Err(broadcast::error::RecvError::Closed)) { break },
         }
-        if let Some(t) = &token {
-            let view = app.room.lock().expect("room lock").view(t).to_string();
-            if tx.send(Message::Text(view.into())).await.is_err() { break }
+        if let Some((token, code)) = &who {
+            let view = app.rooms.lock().expect("room lock").get(code).map(|r| r.view(token).to_string());
+            // Changes in other people's games are not re-sent.
+            if let Some(view) = view.filter(|v| *v != sent) {
+                if tx.send(Message::Text(view.clone().into())).await.is_err() { break }
+                sent = view;
+            }
         }
+    }
+    if let Some((_, code)) = who {
+        leave(&mut app.rooms.lock().expect("room lock"), &code);
+        let _ = app.changed.send(());
     }
 }
 
+fn valid_code(code: &str) -> bool { (4..=32).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_alphanumeric()) }
+
 #[tokio::main]
 async fn main() {
-    let app = App { room: Default::default(), changed: broadcast::channel(64).0 };
+    let app = App { rooms: Default::default(), changed: broadcast::channel(64).0 };
     let pace = Duration::from_millis(std::env::var("AI_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(700));
     let ai = app.clone();
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(pace).await;
-            let mut room = ai.room.lock().expect("room lock");
-            let Some(g) = &mut room.game else { continue };
-            if matches!(g.phase, Phase::Action) && !g.players[g.turn].human { g.ai_step(); let _ = ai.changed.send(()); }
+            let mut rooms = ai.rooms.lock().expect("room lock");
+            rooms.retain(|_, r| r.empty_since.map_or(true, |t| t.elapsed() < EMPTY_LIFETIME));
+            let mut moved = false;
+            // Nobody watching means the game waits.
+            for g in rooms.values_mut().filter(|r| r.connected > 0).filter_map(|r| r.game.as_mut()) {
+                if matches!(g.phase, Phase::Action) && !g.players[g.turn].human { g.ai_step(); moved = true; }
+            }
+            if moved { let _ = ai.changed.send(()); }
         }
     });
     // Hosts such as Render set PORT and expect the server to listen on every interface.
@@ -140,4 +193,26 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(&addr).await.expect("cannot bind; set BIND=host:port");
     println!("Recursive: The Takeover is running on http://{addr}");
     axum::serve(listener, router).await.expect("server failed");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn codes_separate_games_and_a_latecomer_can_take_an_ai_seat() {
+        let mut rooms = Rooms::new();
+        assert!(join(&mut rooms, "aaaa") && join(&mut rooms, "bbbb"));
+        let a = rooms.get_mut("aaaa").unwrap();
+        a.apply("ann", Msg::Claim { seat: 0 });
+        a.apply("ann", Msg::Start);
+        assert!(rooms["bbbb"].game.is_none(), "the other game is untouched");
+        let a = rooms.get_mut("aaaa").unwrap();
+        a.apply("bob", Msg::Claim { seat: 0 });
+        assert!(!a.mine("bob", 0), "a taken seat stays taken");
+        a.apply("bob", Msg::Claim { seat: 1 });
+        assert!(a.mine("bob", 1) && a.game.as_ref().unwrap().players[1].human);
+        a.apply("bob", Msg::Release { seat: 1 });
+        assert!(!a.game.as_ref().unwrap().players[1].human);
+    }
 }
