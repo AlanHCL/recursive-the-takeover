@@ -168,7 +168,7 @@ For each AI action, take the first rule that applies.
 
 If two targets tie, roll to choose between them. AI countries raise loyalty only to defend their home.
 
-**Cyber attack:** each AI rival rolls once, after the people have bid, and bids one less than the roll: a 1 bids nothing, and a 5 or 6 bids 4. It bids less if it cannot pay.
+**Cyber attack:** each AI rival rolls once, after the people have bid, and bids one less than the roll: a 1 bids nothing, and a 5 or 6 bids 4. It bids less if it cannot pay. In the first cyber attack of the game, each AI bids 1 less than that.
 
 ## In the box
 

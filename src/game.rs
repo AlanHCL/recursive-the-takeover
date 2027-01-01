@@ -410,7 +410,9 @@ impl Game {
         for &i in &rivals {
             if !bids.contains_key(&i) {
                 // One less than the die, so 1 sits out and 5 or 6 bid the most.
-                let bid = (self.d6() as i32 - 1).min(self.max_bid(i));
+                // The game's first attack is a soft one: each bids 1 less.
+                let roll = (self.d6() as i32 - 1).min(BID_MAX);
+                let bid = if self.triggered == 1 { (roll - 1).max(0) } else { roll }.min(self.max_bid(i));
                 bids.insert(i, bid);
             }
         }

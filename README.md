@@ -51,7 +51,7 @@ restart or redeploy, including when a free instance sleeps. An empty game expire
 
 These are placeholders, not decisions:
 
-- An AI bids one less than its die roll (at most 4), as far as it can pay.
+- An AI bids one less than its die roll (at most 4), as far as it can pay. In the game's first cyber attack it bids 1 less again.
 - A cyber attack that lands ends the leader's turn.
 - Starting resources, action costs, region stability (neutral 3, owned 4, home 5).
 - Investing adds 2 dependence; it reaches only regions next to yours (or your home).
