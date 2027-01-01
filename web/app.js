@@ -212,9 +212,8 @@ function drawLog() {
     else if (title) {
       const box = el('div', '', {className:'event'}), about = line.slice(title.length + 2);
       box.append(el('small', 'Event card'));
-      // A wide screen shows the latest card itself here. On a phone it is on the map.
-      if (!small.matches && card?.round === round) box.append(cardSheet(card));
-      else box.append(el('b', title), el('div', about[0].toUpperCase() + about.slice(1)));
+      box.append(el('b', title), el('div', about[0].toUpperCase() + about.slice(1)));
+      if (card?.round === round) box.append(whatChanged(card));
       items.push(box);
     } else {
       const row = el('div', line, {className:line.startsWith('WAR') ? 'war' : ''}), seat = state.players.findIndex(p => line.startsWith(`${p.country} `));
@@ -224,12 +223,25 @@ function drawLog() {
   }
   $('log').replaceChildren(...items);
   followRound();
+  // Lines are added below; the view is nudged only if the newest would be out of sight.
+  const view = small.matches ? $('news') : $('sidenews'), newest = $('log').lastElementChild;
+  if (newest && view.clientHeight) view.scrollTop += Math.max(0, newest.getBoundingClientRect().bottom - view.getBoundingClientRect().bottom);
 }
-function cardSheet(card) {
-  const sheet = svg('svg', {viewBox:`0 0 ${CARD.w} ${cardHeight(card)}`}), face = eventCard(card)[0];
-  face.removeAttribute('transform');
-  sheet.append(face);
-  return sheet;
+// The latest card's changes, a few words beside each flag.
+function whatChanged(card) {
+  const list = el('div', '', {className:'changes'});
+  for (const c of card.changes) {
+    const one = el('span', c.text);
+    if (c.what === 'money' || c.what === 'compute') one.prepend(icon(c.what));
+    if (c.seat !== null) one.prepend(flag(c.seat));
+    list.append(one);
+  }
+  if (card.copied.length) {
+    const one = el('span', ' +1 step, catching up');
+    one.prepend(...card.copied.map(seat => flag(seat)));
+    list.append(one);
+  }
+  return list;
 }
 // The news moves on only when a new round starts, to where that round's card and heading are.
 let followed = 0;
@@ -278,33 +290,8 @@ function drawMap() {
   return map;
 }
 const BUILDINGS = {universities:'University', fabs:'Fab', markets:'Market'};
-// Where a player's next income comes from, one entry per resource (both views use this).
-function incomeData(i) {
-  const s = state, kinds = {money:['market'], compute:['chips', 'energy'], talent:['talent']};
-  return RES.map((res, k) => {
-    const held = s.regions.filter(r => r.owner === i && (isHome(r) || kinds[res].includes(r.kind)));
-    const market = 1 + s.productivity;
-    const parts = held.map(r => `${isHome(r) ? 1 : r.kind === 'chips' ? 2 : 1} ${r.name}`);
-    const key = {money:'markets', compute:'fabs', talent:'universities'}[res];
-    for (const r of s.regions) if (r.owner === i && r[key]) parts.push(`${r[key] * (key === 'markets' ? market : 1)} ${BUILDINGS[key]} in ${r.name}`);
-    const more = s.regions.filter(r => r.owner !== i && !isHome(r) && kinds[res].includes(r.kind)).map(r => r.name);
-    const extra = res === 'money' ? s.bonus[s.players[i].progress] : 0;
-    // War does not halve the track bonus, so it is listed after that note.
-    const held_by = (parts.join(' + ') || 'no regions give this') + (s.war ? ', halved by war' : '');
-    const from = extra ? `${held_by}, plus ${extra} for being at step ${s.players[i].progress}` : held_by;
-    return {res, n:s.income[i][k], from,
-      more:`Get more by taking ${more.join(', ')}.`};
-  });
-}
-// Whose income to explain: yours on your turn, otherwise your first seat.
+// Whose holdings to show: yours on your turn, otherwise your first seat.
 const incomeSeat = () => state.mine.includes(state.turn) ? state.turn : state.mine[0];
-function incomeSources(i) {
-  return incomeData(i).map(d => {
-    const row = el('div', '');
-    row.append(el('b', `+${d.n} `), icon(d.res), ' from ', d.from, el('small', d.more));
-    return row;
-  });
-}
 function drawFlatTrack() {
   const head = el('div', '', {className:'lane'});
   head.append(el('b', 'Player'), ...RES.map(r => { const h = el('b', '', {className:'num'}); h.append(icon(r)); return h; }),
@@ -333,8 +320,6 @@ function drawFlatTrack() {
       }));
       return lane;
     }));
-  const who = incomeSeat();
-  $('income').replaceChildren(...(who === undefined ? [] : [el('h2', `Where ${label(state.players[who])}'s income comes from`), ...incomeSources(who)]));
 }
 
 // ---- headset view: a wooden table in your own room, with the web page's contents on it
@@ -532,21 +517,22 @@ function wrap(g, text, x, y, width, line) {
   g.fillText(row, x, y);
   return y + line;
 }
+// This round's news from the top down, so that lines already there never move; a new round starts a new page.
 function drawHeadsetNews() {
   clear(news);
-  const g = news.g, who = incomeSeat();
-  g.fillStyle = '#9aa6c8'; g.font = 'bold 32px system-ui'; g.fillText("What's happening", 16, 40);
+  const g = news.g, start = state.log.findIndex(l => /^Round \d+\.$/.test(l));
+  const lines = state.log.slice(0, start < 0 ? state.log.length : start).reverse();
+  const last = start < 0 ? undefined : state.log.slice(start + 1, start + 4).find(l => Object.keys(EVENTS).some(t => l.startsWith(`${t}: `)));
+  g.fillStyle = '#9aa6c8'; g.font = 'bold 32px system-ui'; g.fillText(`What's happening · Round ${state.round}`, 16, 40);
+  let y = 82, x = 16;
+  if (last) {
+    g.fillStyle = '#f2c75c'; g.font = 'bold 28px system-ui'; y = wrap(g, `Event card · ${last}`, x, y, 960, 34) + 6;
+  }
+  const top = y;
   g.fillStyle = '#e8ecf8'; g.font = '28px system-ui';
-  let y = 82;
-  for (const entry of state.log) { if (y > 405) break; y = wrap(g, entry, 16, y, 960, 34); }
-  if (who !== undefined) {
-    g.fillStyle = '#9aa6c8'; g.font = 'bold 32px system-ui'; g.fillText(`Where ${label(state.players[who])}'s income comes from`, 1048, 40);
-    y = 82;
-    for (const d of incomeData(who)) {
-      g.fillStyle = '#fff'; g.font = 'bold 28px system-ui'; g.fillText(`+${d.n}`, 1048, y); art(g, `i-${d.res}`, 1098, y - 25, 32);
-      g.font = '28px system-ui'; y = wrap(g, `from ${d.from}`, 1140, y, 890, 32);
-      g.fillStyle = '#9aa6c8'; g.font = '23px system-ui'; y = wrap(g, d.more, 1048, y, 980, 28) + 8;
-    }
+  for (const line of lines) {
+    if (y > 405 && x < 1000) { x = 1048; y = top; }
+    y = wrap(g, line, x, y, 960, 34);
   }
   news.tex.needsUpdate = true;
 }
@@ -883,7 +869,7 @@ function render() {
   const m = model();
   if (state.lobby) { $('status').replaceChildren(); $('buttons').replaceChildren(); }
   else { drawStatus(); drawActions(m.buttons.filter(b => !b.menu)); }
-  if (state.lobby) { followed = 0; $('log').replaceChildren(); $('map').replaceChildren(); $('track').replaceChildren(); $('income').replaceChildren(); }
+  if (state.lobby) { followed = 0; $('log').replaceChildren(); $('map').replaceChildren(); $('track').replaceChildren(); }
   else {
     // The headset has no page around its map, so its card stays on it.
     const board = drawMap().cloneNode(true);
