@@ -4,9 +4,9 @@ Jan 1, 2027
 
 ## Premise and goal
 
-Recursive: The Takeover is an in-person strategy board game in the spirit of Risk, where countries and AI companies race to a self-improving AI. A computer version for web or WebXR would follow the same rules. A game should ideally last about an hour.
+Recursive: The Takeover is an in-person strategy board game in the spirit of Risk, where countries race to a self-improving AI. A computer version for web or WebXR would follow the same rules. A game should ideally last about an hour.
 
-- Each player begins as a country, and power shifts to an AI company that can take the country over.
+- Each player is a country. A company taking over a country is parked for now.
 - The race is won by reaching the self-improvement breakthrough and surviving the rivals’ last attempt to contain it.
 - Items marked *(proposed)* are suggestions that still need a decision.
 
@@ -20,8 +20,8 @@ A game always has six seats, and AI players fill any seat without a human, and A
 
 - *(Proposed)* 20–30 regions, each mainly supplying one thing: chip fabs, energy, talent or markets.
 - *(Proposed)* Resources are compute, money and talent.
-- *(Proposed)* Each region has a **stability** score and a **dependence** meter for each company active there.
-- *(Proposed)* Each player takes a home country and that country’s AI company, which starts small.
+- *(Proposed)* Each region has a **stability** score and a **dependence** meter for each player active there.
+- *(Proposed)* Each player takes a home country.
 - *(Proposed)* Public tracks show global tension and each player’s self-improvement progress.
 
 Everything in the board game can be done by a person, with no app or computer.
@@ -40,13 +40,12 @@ Each turn has three phases.
 
 Regions are mostly won by influence, not dice combat.
 
-- Companies spend money and compute to raise dependence, for example by building data centres or offering cheap AI services.
-- When a company’s dependence in a region passes its stability, the region flips to that company.
-- When this happens to a home country, the same player carries on as the company, with the country’s territory behind it.
+- Players spend money and compute to raise dependence, for example by building data centres or offering cheap AI services.
+- When a company’s dependence in a region passes its stability, the region flips to that player.
 
-*(Proposed)* A home company needs less to take over its own country: dependence above 3, which is two investments. Every home region supplies compute, so no seat starts ahead. Each turn a player gets a base of 2 money, 3 compute and 3 talent, plus 1 per region held (2 compute for a chip region).
+*(Proposed)* Investing costs 1 money and 1 compute. Every home region supplies compute, so no seat starts ahead. Each turn a player gets a base of 2 money, 3 compute and 3 talent, plus 1 per region held (2 compute for a chip region).
 
-A rival’s company that takes over a region takes that territory from you. You are eliminated only when you have no territories left.
+A rival that takes over a region takes that territory from you. You are eliminated only when you have no territories left.
 
 A country can fight back with regulation or nationalisation, but it should be quite hard.
 
@@ -119,11 +118,10 @@ For each action, take the first rule that applies:
 
 1. **Defend:** if a rival can flip its home country next turn, resist.
 2. **Stop the leader:** if a rival is one step from the breakthrough, sabotage that rival.
-3. **Grow at home:** while still a country, invest in the home region.
-4. **Research:** if it can afford to, and has not already done so twice this turn.
-5. **Take:** if it can flip a region now, invest there. Pick chip regions and rivals’ regions first.
-6. **Attack:** during a war, seize a neighbouring region.
-7. **Otherwise, roll the die** using the table below.
+3. **Research:** if it can afford to, and has not already done so twice this turn.
+4. **Take:** if it can flip a region now, invest there. Pick chip regions and rivals’ regions first.
+5. **Attack:** during a war, seize a neighbouring region.
+6. **Otherwise, roll the die** using the table below.
 
 | Roll | Action |
 | --- | --- |

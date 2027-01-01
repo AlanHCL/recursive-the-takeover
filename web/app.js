@@ -1,6 +1,7 @@
 // Thin client: draws the server's state and sends what the player clicked.
 import * as THREE from 'three';
 import { VRButton } from './vendor/VRButton.js';
+import { LAND } from './land.js';
 
 const NAMES = {invest:'Invest',research:'Research',resist:'Resist',spy:'Spy',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
 const GIVES = {chips:'chips +2 compute',energy:'energy +1 compute',talent:'talent +1 talent',market:'market +1 money'};
@@ -18,7 +19,7 @@ function connect() {
 }
 
 // ---- what can be pressed right now (shared by the side panel and the VR panel)
-const label = p => p.is_company ? p.company : p.country;
+const label = p => p.country;
 const costText = t => ['money','compute','talent'].filter(k => t[k]).map(k => `${t[k]} ${k}`).join(', ');
 function model() {
   const s = state, lines = [], buttons = [];
@@ -80,47 +81,67 @@ function pickRegion(id) {
   }
 }
 const isHome = r => r.owner !== null && state.players[r.owner].home === r.id;
+const ADDS = {chips:'+2 compute', energy:'+1 compute', talent:'+1 talent', market:'+1 money'};
+const RES = ['money', 'compute', 'talent'];
 function drawMap() {
   const at = r => [r.x * 12.4 - 36, r.y * 10 - 34];
-  const by = Object.fromEntries(state.regions.map(r => [r.id, r]));
   const targets = new Set(state.options?.find(o => o.action === picking)?.targets.map(t => t.target));
-  const lines = state.links.split(' ').map(l => l.split('-')).filter(([a, b]) => Math.abs(by[a].x - by[b].x) < 60).map(([a, b]) => {
-    const [x1, y1] = at(by[a]), [x2, y2] = at(by[b]);
-    return svg('line', {x1, y1, x2, y2, class:'link'});
-  });
   const tiles = state.regions.map(r => {
     const [x, y] = at(r), color = r.owner === null ? '#8a93a8' : state.players[r.owner].color;
     const tile = svg('g', {transform:`translate(${x} ${y})`, class:targets.has(r.id) ? 'tile target' : 'tile', 'data-region':r.id});
-    tile.append(svg('rect', {x:-56, y:-34, width:112, height:68, rx:9, fill:'#101833', stroke:color, 'stroke-width':r.owner === null ? 2 : 5}),
-      svg('text', {y:-14, class:'name'}, r.name),
-      svg('text', {y:5}, isHome(r) ? 'home +1 compute' : GIVES[r.kind]),
-      svg('text', {y:24}, `def ${r.stability}`));
+    tile.append(svg('title', {}, `${r.name}: ${GIVES[r.kind]}. Loyalty ${r.stability}: your points here must go above it to take the region.`),
+      svg('rect', {x:-52, y:-32, width:104, height:64, rx:9, fill:r.owner === null ? '#101833' : color, 'fill-opacity':r.owner === null ? .92 : 1, stroke:color, 'stroke-width':2}),
+      svg('text', {y:-15, class:'name'}, r.name),
+      svg('text', {y:5, class:'adds'}, isHome(r) ? '+1 compute' : ADDS[r.kind]),
+      svg('text', {y:23}, `loyalty ${r.stability}`));
+    if (r.owner !== null) tile.classList.add('owned');
     r.dep.map((v, i) => [v, i]).filter(([v]) => v).forEach(([v, i], n) => tile.append(
-      svg('circle', {cx:46 - n * 20, cy:34, r:10, fill:state.players[i].color}), svg('text', {x:46 - n * 20, y:39, class:'dep'}, v)));
+      svg('circle', {cx:44 - n * 22, cy:32, r:11, fill:state.players[i].color, stroke:'#fff', 'stroke-width':2}), svg('text', {x:44 - n * 22, y:37, class:'dep'}, v)));
     tile.addEventListener('click', () => pickRegion(r.id));
     return tile;
   });
-  const map = svg('svg', {viewBox:'0 0 1240 745'});
-  map.append(...lines, ...tiles);
+  const map = svg('svg', {viewBox:'0 0 1240 765'});
+  map.append(svg('path', {d:LAND, class:'land'}), ...tiles);
   $('map').replaceChildren(map);
+}
+// Where a player's next income comes from, one line per resource.
+function incomeSources(i) {
+  const s = state, kinds = {money:['market'], compute:['chips', 'energy'], talent:['talent']}, base = {money:2, compute:3, talent:3};
+  return RES.map((res, k) => {
+    const held = s.regions.filter(r => r.owner === i && (isHome(r) ? res === 'compute' : kinds[res].includes(r.kind)));
+    const parts = [`${base[res]} for everyone`, ...held.map(r => `${!isHome(r) && r.kind === 'chips' ? 2 : 1} ${r.name}`)];
+    const more = s.regions.filter(r => r.owner !== i && !isHome(r) && kinds[res].includes(r.kind)).map(r => r.name);
+    const row = el('div', '');
+    row.append(el('b', `${res[0].toUpperCase() + res.slice(1)} +${s.income[i][k]}: `), parts.join(' + ') + (s.war ? ', halved by war' : ''),
+      el('small', `Get more by taking ${more.join(', ')}.`));
+    return row;
+  });
 }
 function drawFlatTrack() {
   const head = el('div', '', {className:'lane'});
-  head.append(el('b', 'Breakthrough'), ...Array.from({length:state.top + 1}, (_, n) => {
-    const cell = el('span', String(n), {className:'cell'});
-    if (n) cell.append(el('small', `${state.prices[n - 1]}+${state.prices[n - 1]}`));
-    return cell;
-  }));
-  $('track').replaceChildren(head, ...state.players.map((p, i) => {
-    const lane = el('div', '', {className:`lane${i === state.turn ? ' now' : ''}${p.out ? ' out' : ''}`});
-    const name = el('b', `${label(p)}${p.human ? '' : ' (AI)'}${p.out ? ' out' : ''}`); name.style.color = p.color;
-    lane.append(name, ...Array.from({length:state.top + 1}, (_, n) => {
-      const cell = el('span', n === p.progress ? String(n) : '', {className:'cell'});
-      if (n <= p.progress) cell.style.background = n === p.progress ? p.color : p.color + '55';
+  head.append(el('b', 'Player'), ...RES.map(r => el('b', r[0].toUpperCase() + r.slice(1), {className:'num'})),
+    ...Array.from({length:state.top + 1}, (_, n) => {
+      const cell = el('span', String(n), {className:'cell'});
+      if (n) cell.append(el('small', `${state.prices[n - 1]}+${state.prices[n - 1]}`));
       return cell;
     }));
-    return lane;
-  }));
+  $('track').replaceChildren(el('div', 'Held now (and gained each turn) · Breakthrough track (price: compute + talent)', {className:'caption'}), head,
+    ...state.players.map((p, i) => {
+      const lane = el('div', '', {className:`lane${i === state.turn ? ' now' : ''}${p.out ? ' out' : ''}`});
+      const name = el('b', `${label(p)}${p.human ? '' : ' (AI)'}${p.out ? ' out' : ''}`); name.style.color = p.color;
+      lane.append(name, ...RES.map((r, k) => {
+        const num = el('span', String(p[r]), {className:'num'});
+        num.append(el('small', ` +${state.income[i][k]}`));
+        return num;
+      }), ...Array.from({length:state.top + 1}, (_, n) => {
+        const cell = el('span', n === p.progress ? String(n) : '', {className:'cell'});
+        if (n <= p.progress) cell.style.background = n === p.progress ? p.color : p.color + '55';
+        return cell;
+      }));
+      return lane;
+    }));
+  const who = state.mine.includes(state.turn) ? state.turn : state.mine[0];
+  $('income').replaceChildren(...(who === undefined ? [] : [el('h2', `Where ${label(state.players[who])}'s income comes from`), ...incomeSources(who)]));
 }
 
 // ---- 3D board, for headsets
@@ -231,7 +252,7 @@ function render() {
   $('buttons').replaceChildren(...m.buttons.map(b => el('button', b.text, {onclick:b.fn, disabled:!b.on, className:b.hl ? 'on' : ''})));
   $('log').replaceChildren();
   track.mesh.visible = !state.lobby;
-  if (state.lobby) { $('map').replaceChildren(); $('track').replaceChildren(); }
+  if (state.lobby) { $('map').replaceChildren(); $('track').replaceChildren(); $('income').replaceChildren(); }
   if (!state.lobby) {
     drawMap();
     drawFlatTrack();

@@ -5,8 +5,6 @@ use std::collections::BTreeMap;
 
 pub const ROUNDS: u32 = 8;
 pub const TOP: i32 = 10;
-/// A home company takes over once its dependence is above this.
-const HOME_TAKEOVER: i32 = 3;
 const PUSH: i32 = 1;
 const COOLING: i32 = 1;
 
@@ -22,10 +20,10 @@ const REGIONS: [(&str, &str, i32, i32, &str); 23] = [
     ("sea", "Southeast Asia", 81, 54, "talent"), ("aus", "Australia", 91, 73, "energy"),
 ];
 pub const LINKS: &str = "can-usw can-use usw-use usw-mex use-mex mex-and and-bra use-uk can-uk bra-waf uk-weu uk-nor nor-eeu weu-eeu weu-naf eeu-rus eeu-cas eeu-gul naf-waf naf-gul waf-saf saf-gul gul-cas gul-ind rus-cas rus-chn rus-kor cas-chn cas-ind ind-chn ind-sea chn-kor chn-twn chn-sea kor-jpn jpn-twn twn-sea sea-aus jpn-usw";
-/// country, company, home, colour
-const SEATS: [(&str, &str, &str, &str); 6] = [
-    ("America", "Meridian", "usw", "#4f8cff"), ("Europe", "Lumen", "weu", "#b57bff"), ("China", "Jade Loop", "chn", "#ff5d5d"),
-    ("India", "Sutra", "ind", "#ff9f40"), ("Gulf States", "Oasis", "gul", "#3ecf8e"), ("Brazil", "Verdant", "bra", "#f4d35e"),
+/// country, home, colour
+const SEATS: [(&str, &str, &str); 6] = [
+    ("America", "usw", "#4f8cff"), ("Europe", "weu", "#b57bff"), ("China", "chn", "#ff5d5d"),
+    ("India", "ind", "#ff9f40"), ("Gulf States", "gul", "#3ecf8e"), ("Brazil", "bra", "#f4d35e"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -42,10 +40,10 @@ pub enum Target { None, Seat(usize), Region(String) }
 pub struct Region { pub id: &'static str, pub name: &'static str, pub x: i32, pub y: i32, pub kind: &'static str, pub owner: Option<usize>, pub dep: [i32; 6], pub stability: i32 }
 
 #[derive(Serialize)]
-pub struct Player { pub country: &'static str, pub company: &'static str, pub home: &'static str, pub color: &'static str, pub human: bool, pub is_company: bool, pub progress: i32, pub money: i32, pub compute: i32, pub talent: i32, pub out: bool }
+pub struct Player { pub country: &'static str, pub home: &'static str, pub color: &'static str, pub human: bool, pub progress: i32, pub money: i32, pub compute: i32, pub talent: i32, pub out: bool }
 
 impl Player {
-    pub fn label(&self) -> &'static str { if self.is_company { self.company } else { self.country } }
+    pub fn label(&self) -> &'static str { self.country }
     pub fn stock(&self) -> i32 { self.money + self.compute + self.talent }
 }
 
@@ -79,8 +77,8 @@ const CHIP_COMPUTE: i32 = 2;
 impl Game {
     pub fn new(humans: [bool; 6], seed: u64) -> Game {
         let regions = REGIONS.iter().map(|&(id, name, x, y, kind)| Region { id, name, x, y, kind, owner: None, dep: [0; 6], stability: 3 }).collect();
-        let players = SEATS.iter().enumerate().map(|(i, &(country, company, home, color))| Player {
-            country, company, home, color, human: humans[i], is_company: false, progress: 0, money: 4, compute: 3, talent: 3, out: false,
+        let players = SEATS.iter().enumerate().map(|(i, &(country, home, color))| Player {
+            country, home, color, human: humans[i], progress: 0, money: 4, compute: 3, talent: 3, out: false,
         }).collect();
         let mut g = Game { regions, players, round: 1, turn: 0, actions: 3, researched: 0, tension: 0, war: false, phase: Phase::Action, log: vec![], triggered: 0, rng: StdRng::seed_from_u64(seed) };
         for i in 0..6 { let r = g.idx(g.players[i].home); g.regions[r].owner = Some(i); }
@@ -115,7 +113,7 @@ impl Game {
 
     pub fn cost(&self, a: Action, t: &Target) -> Cost {
         match a {
-            Action::Invest => (if self.players[self.turn].is_company { 1 } else { 2 }, 1, 0),
+            Action::Invest => (1, 1, 0),
             Action::Research => { let n = research_price(self.players[self.turn].progress); (0, n, n) }
             Action::Resist => {
                 let dep = match t { Target::Region(id) => { let r = self.region(id); Self::top_rival(r, self.turn).map_or(1, |j| r.dep[j]) } _ => 1 };
@@ -135,7 +133,7 @@ impl Game {
         let rivals = || (0..6).filter(move |&j| j != me && !self.players[j].out);
         let ids = |f: &dyn Fn(&Region) -> bool| self.regions.iter().filter(|r| f(r)).map(|r| Target::Region(r.id.into())).collect::<Vec<_>>();
         let list = match a {
-            Action::Invest => ids(&|r| self.near(me, r) && (r.owner != Some(me) || (r.id == p.home && !p.is_company))),
+            Action::Invest => ids(&|r| self.near(me, r) && r.owner != Some(me)),
             Action::Research => if self.researched < 2 && p.progress < TOP { vec![Target::None] } else { vec![] },
             Action::Resist => ids(&|r| r.owner == Some(me) && Self::top_rival(r, me).is_some()),
             Action::Spy => rivals().filter(|&j| self.players[j].compute + self.players[j].talent > 0).map(Target::Seat).collect(),
@@ -172,19 +170,7 @@ impl Game {
                 let r = self.idx(&id);
                 self.regions[r].dep[me] += 2;
                 self.say(format!("{who} invests in {}.", self.regions[r].name));
-                let home_company = self.regions[r].owner == Some(me) && !self.players[me].is_company;
-                let needed = if home_company { HOME_TAKEOVER } else { self.regions[r].stability };
-                if self.regions[r].dep[me] > needed {
-                    if self.regions[r].owner == Some(me) {
-                        self.players[me].is_company = true;
-                        self.regions[r].dep = [0; 6];
-                        let p = &self.players[me];
-                        let m = format!("{} takes over {}. You now play as the company.", p.company, p.country);
-                        self.say(m);
-                    } else {
-                        self.take(r, me);
-                    }
-                }
+                if self.regions[r].dep[me] > self.regions[r].stability { self.take(r, me); }
             }
             (Action::Research, _) => {
                 self.players[me].progress += 1;
@@ -364,8 +350,6 @@ impl Game {
         let hot: Vec<Target> = self.targets(Action::Sabotage).into_iter().filter(|t| matches!(t, Target::Seat(j) if self.players[*j].progress >= TOP - 1)).collect();
         if !hot.is_empty() { let t = self.pick(hot, |_, _| 0); self.act(Action::Sabotage, t); return; }
         let inv = self.targets(Action::Invest);
-        let home_t = Target::Region(self.players[me].home.into());
-        if !self.players[me].is_company && inv.contains(&home_t) { self.act(Action::Invest, home_t); return; }
         if !self.targets(Action::Research).is_empty() { self.act(Action::Research, Target::None); return; }
         let value = |g: &Game, t: &Target| match t { Target::Region(id) => { let r = g.region(id); (if r.kind == "chips" { 2 } else { 1 }) + i32::from(r.owner.is_some()) } _ => 0 };
         let flip: Vec<Target> = inv.iter().filter(|t| matches!(t, Target::Region(id) if { let r = self.region(id); r.dep[me] + 2 > r.stability })).cloned().collect();
@@ -408,7 +392,7 @@ mod tests {
 
     #[test]
     fn ai_games_always_finish() {
-        let (n, mut reached, mut wars, mut company, mut steps) = (5000, 0, 0, 0, 0);
+        let (n, mut reached, mut wars, mut steps) = (5000, 0, 0, 0);
         let (mut first, mut failed, mut wins) = (0, 0, [0; 6]);
         for seed in 0..n {
             let mut g = Game::new([false; 6], seed);
@@ -421,10 +405,9 @@ mod tests {
             assert!(matches!(g.phase, Phase::Over(_)), "seed {seed} did not finish");
             reached += u32::from(g.triggered > 0);
             wars += u32::from(war);
-            company += g.players.iter().filter(|p| p.is_company).count();
             steps += g.players.iter().map(|p| p.progress).sum::<i32>();
         }
-        println!("games {n}: breakthrough in {reached}, war in {wars}, company takeovers {company}, average final step {:.1}", steps as f64 / (n * 6) as f64);
+        println!("games {n}: breakthrough in {reached}, war in {wars}, average final step {:.1}", steps as f64 / (n * 6) as f64);
         println!("first breakthrough round {:.1}, leader won by failed containment {failed}, wins by seat {wins:?}", f64::from(first) / f64::from(reached.max(1)));
     }
 
