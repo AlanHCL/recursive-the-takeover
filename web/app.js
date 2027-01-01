@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { LAND } from './land.js';
 
-const NAMES = {invest:'Invest',research:'Research',resist:'Resist',stealchips:'Spy - Steal chips',stealtalent:'Spy - Steal talent',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
+const NAMES = {invest:'Invest',university:'Build - University',fab:'Build - Fab',research:'Research',resist:'Resist',stealchips:'Spy - Steal chips',stealtalent:'Spy - Steal talent',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
 const GIVES = {chips:'chips +2 compute',energy:'energy +1 compute',talent:'talent +1 talent',market:'market +1 money'};
 const SEATS = ['America','Europe','China','India','Gulf States','Brazil'];
 const $ = id => document.getElementById(id);
@@ -135,6 +135,12 @@ function drawMap() {
       adds(r),
       loyalty(r));
     if (r.owner !== null) tile.classList.add('owned');
+    // Buildings sit on the top edge, above the name.
+    [...Array(r.universities).fill(['uni', 'University']), ...Array(r.fabs).fill(['fab', 'Fab'])].forEach(([id, name], n) => {
+      const mark = svg('svg', {x:-60 + n * 32, y:-50, width:30, height:30, role:'img', 'aria-label':name});
+      mark.append(svg('title', {}, name), svg('use', {href:`#i-${id}`}));
+      tile.append(mark);
+    });
     r.dep.map((v, i) => [v, i]).filter(([v]) => v).forEach(([v, i], n) => tile.append(
       svg('rect', {x:29 - n * 33, y:24, width:32, height:16, rx:3, fill:'#fff', stroke:state.players[i].color, 'stroke-width':2}),
       flag(i, {x:31 - n * 33, y:27, width:15, height:10}), svg('text', {x:53 - n * 33, y:37, class:'dep'}, v)));
@@ -152,6 +158,8 @@ function incomeData(i) {
   return RES.map((res, k) => {
     const held = s.regions.filter(r => r.owner === i && (isHome(r) || kinds[res].includes(r.kind)));
     const parts = held.map(r => `${!isHome(r) && r.kind === 'chips' ? 2 : 1} ${r.name}`);
+    const key = {compute:'fabs', talent:'universities'}[res];
+    for (const r of s.regions) if (r.owner === i && r[key]) parts.push(`${r[key]} ${res === 'talent' ? 'University' : 'Fab'} in ${r.name}`);
     const more = s.regions.filter(r => r.owner !== i && !isHome(r) && kinds[res].includes(r.kind)).map(r => r.name);
     return {res, n:s.income[i][k], from:(parts.join(' + ') || 'no regions give this') + (s.war ? ', halved by war' : ''),
       more:`Get more by taking ${more.join(', ')}.`};

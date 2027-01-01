@@ -36,6 +36,10 @@ Each turn has three phases.
 2. **Action:** invest, build, lobby, research, spy or attack. *(Proposed: three actions per turn.)* Spying costs 2 money and takes either up to 2 chips (compute) or up to 2 talent from one rival; the spy chooses which.
 3. **Event:** draw a breakthrough, scandal, embargo or similar shock that changes the board.
 
+## Building
+
+A player can spend an action and 5 money to put a University (+1 talent each turn) or a Fab (+1 chips, that is compute, each turn) in a region they hold. A region holds at most two buildings. They stay with the region, so whoever takes it gets them.
+
 ## Taking regions and countries
 
 Regions are mostly won by influence, not dice combat.
@@ -114,6 +118,7 @@ For each action, take the first rule that applies:
 2. **Stop the leader:** if a rival is one step from the breakthrough, sabotage that rival.
 3. **Expand:** while it holds fewer than 4 regions, invest in the region closest to flipping.
 4. **Research:** if it can afford to, and has not already done so twice this turn.
+- **Build:** otherwise, if it has 5 money and room, build a University if its talent income is lower than its chips income, else a Fab. Build at home if there is room.
 5. **Take:** if it can flip a region now, invest there. Pick chip regions and rivals’ regions first.
 6. **Attack:** during a war, seize a neighbouring region.
 7. **Otherwise, roll the die** using the table below.

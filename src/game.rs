@@ -30,8 +30,8 @@ const SEATS: [(&str, &str, &str); 6] = [
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Action { Invest, Research, Resist, StealChips, StealTalent, Sabotage, Push, Attack }
-pub const ACTIONS: [Action; 8] = [Action::Invest, Action::Research, Action::Resist, Action::StealChips, Action::StealTalent, Action::Sabotage, Action::Push, Action::Attack];
+pub enum Action { Invest, University, Fab, Research, Resist, StealChips, StealTalent, Sabotage, Push, Attack }
+pub const ACTIONS: [Action; 10] = [Action::Invest, Action::University, Action::Fab, Action::Research, Action::Resist, Action::StealChips, Action::StealTalent, Action::Sabotage, Action::Push, Action::Attack];
 
 /// A region id, a seat number, or nothing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -39,7 +39,7 @@ pub const ACTIONS: [Action; 8] = [Action::Invest, Action::Research, Action::Resi
 pub enum Target { None, Seat(usize), Region(String) }
 
 #[derive(Serialize)]
-pub struct Region { pub id: &'static str, pub name: &'static str, pub x: i32, pub y: i32, pub kind: &'static str, pub owner: Option<usize>, pub dep: [i32; 6], pub stability: i32 }
+pub struct Region { pub id: &'static str, pub name: &'static str, pub x: i32, pub y: i32, pub kind: &'static str, pub owner: Option<usize>, pub dep: [i32; 6], pub stability: i32, pub universities: i32, pub fabs: i32 }
 
 #[derive(Serialize)]
 pub struct Player { pub country: &'static str, pub home: &'static str, pub color: &'static str, pub human: bool, pub progress: i32, pub money: i32, pub compute: i32, pub talent: i32, pub out: bool }
@@ -77,10 +77,13 @@ type Cost = (i32, i32, i32);
 pub fn research_price(progress: i32) -> i32 { PRICES[(progress.clamp(0, TOP - 1)) as usize] }
 const PRICES: [i32; 10] = [1, 1, 1, 2, 2, 2, 2, 3, 3, 3];
 const CHIP_COMPUTE: i32 = 2;
+/// Money for a University or a Fab, and how many of the two together a region can hold.
+const BUILD_COST: i32 = 5;
+const BUILD_MAX: i32 = 2;
 
 impl Game {
     pub fn new(humans: [bool; 6], seed: u64) -> Game {
-        let regions = REGIONS.iter().map(|&(id, name, x, y, kind)| Region { id, name, x, y, kind, owner: None, dep: [0; 6], stability: 3 }).collect();
+        let regions = REGIONS.iter().map(|&(id, name, x, y, kind)| Region { id, name, x, y, kind, owner: None, dep: [0; 6], stability: 3, universities: 0, fabs: 0 }).collect();
         let players = SEATS.iter().enumerate().map(|(i, &(country, home, color))| Player {
             country, home, color, human: humans[i], progress: 0, money: 1, compute: 1, talent: 1, out: false,
         }).collect();
@@ -118,6 +121,7 @@ impl Game {
     pub fn cost(&self, a: Action, t: &Target) -> Cost {
         match a {
             Action::Invest => (1, 1, 0),
+            Action::University | Action::Fab => (BUILD_COST, 0, 0),
             Action::Research => { let n = research_price(self.players[self.turn].progress); (0, n, n) }
             Action::Resist => {
                 let dep = match t { Target::Region(id) => { let r = self.region(id); Self::top_rival(r, self.turn).map_or(1, |j| r.dep[j]) } _ => 1 };
@@ -138,6 +142,7 @@ impl Game {
         let ids = |f: &dyn Fn(&Region) -> bool| self.regions.iter().filter(|r| f(r)).map(|r| Target::Region(r.id.into())).collect::<Vec<_>>();
         let list = match a {
             Action::Invest => ids(&|r| self.near(me, r) && r.owner != Some(me)),
+            Action::University | Action::Fab => ids(&|r| r.owner == Some(me) && r.universities + r.fabs < BUILD_MAX),
             Action::Research => if self.researched < 2 && p.progress < TOP { vec![Target::None] } else { vec![] },
             Action::Resist => ids(&|r| r.owner == Some(me) && Self::top_rival(r, me).is_some()),
             Action::StealChips => rivals().filter(|&j| self.players[j].compute > 0).map(Target::Seat).collect(),
@@ -181,6 +186,16 @@ impl Game {
                 self.players[me].progress += 1;
                 self.researched += 1;
                 self.say(format!("{who} researches: step {}.", self.players[me].progress));
+            }
+            (Action::University, Target::Region(id)) => {
+                let r = self.idx(&id);
+                self.regions[r].universities += 1;
+                self.say(format!("{who} builds a University in {}.", self.regions[r].name));
+            }
+            (Action::Fab, Target::Region(id)) => {
+                let r = self.idx(&id);
+                self.regions[r].fabs += 1;
+                self.say(format!("{who} builds a Fab in {}.", self.regions[r].name));
             }
             (Action::Resist, Target::Region(id)) => {
                 let r = self.idx(&id);
@@ -228,6 +243,9 @@ impl Game {
     pub fn income(&self, i: usize) -> (i32, i32, i32) {
         let (mut m, mut c, mut t) = (0, 0, 0);
         for r in self.regions.iter().filter(|r| r.owner == Some(i)) {
+            // Buildings add to whoever holds the region.
+            t += r.universities;
+            c += r.fabs;
             // Every home supplies one of each, so no seat starts ahead.
             if r.id == self.players[i].home { m += 1; c += 1; t += 1; continue; }
             match r.kind { "market" => m += 1, "talent" => t += 1, "chips" => c += CHIP_COMPUTE, _ => c += 1 }
@@ -374,6 +392,16 @@ impl Game {
             return;
         }
         if !self.targets(Action::Research).is_empty() { self.act(Action::Research, Target::None); return; }
+        // Build what it is shorter of income in, at home if there is room.
+        let (_, chips, talent) = self.income(me);
+        let build = if talent < chips { Action::University } else { Action::Fab };
+        let sites = self.targets(build);
+        if !sites.is_empty() {
+            let home = Target::Region(self.players[me].home.into());
+            let t = if sites.contains(&home) { home } else { self.pick(sites, |_, _| 0) };
+            self.act(build, t);
+            return;
+        }
         let value = |g: &Game, t: &Target| match t { Target::Region(id) => { let r = g.region(id); (if r.kind == "chips" { 2 } else { 1 }) + i32::from(r.owner.is_some()) } _ => 0 };
         let flip: Vec<Target> = inv.iter().filter(|t| matches!(t, Target::Region(id) if { let r = self.region(id); r.dep[me] + 2 > r.stability })).cloned().collect();
         if !flip.is_empty() { let t = self.pick(flip, value); self.act(Action::Invest, t); return; }
@@ -497,6 +525,20 @@ mod tests {
         assert!(!g.act(Action::StealTalent, Target::Seat(1)), "nothing left to steal");
         assert!(g.act(Action::StealChips, Target::Seat(1)));
         assert_eq!(g.players[1].compute, 1);
+    }
+
+    #[test]
+    fn buildings_add_income_and_a_region_holds_two() {
+        let mut g = Game::new([true; 6], 1);
+        g.players[0].money = 15;
+        let (_, chips, talent) = g.income(0);
+        let home = || Target::Region("usw".into());
+        assert!(g.act(Action::University, home()));
+        assert!(g.act(Action::Fab, home()));
+        assert_eq!(g.income(0), (1, chips + 1, talent + 1));
+        assert_eq!(g.players[0].money, 5);
+        assert!(!g.act(Action::Fab, home()), "the region is full");
+        assert!(!g.act(Action::University, Target::Region("chn".into())), "not yours");
     }
 
     #[test]
