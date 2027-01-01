@@ -3,18 +3,26 @@
 <title>Recursive: The Takeover</title>
 <style>
 body{margin:0;background:#0b1020;color:#e8ecf8;font:14px system-ui,sans-serif;display:flex;height:100vh;overflow:hidden}
-#scene{flex:1;min-width:0;position:relative}
+#scene{flex:1;min-width:0;overflow:auto;padding:10px;box-sizing:border-box}
+.lane{display:grid;grid-template-columns:minmax(76px,140px) repeat(11,minmax(0,1fr));gap:2px;margin-bottom:2px;align-items:stretch}
+.lane b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px}.lane.now b{text-decoration:underline}.lane.out{opacity:.4}
+.cell{background:#1c2647;border-radius:3px;text-align:center;min-height:18px;font-weight:700;color:#fff;text-shadow:0 0 3px #000}
+.cell small{display:block;font-weight:400;color:#aeb9da}
+#map{overflow:auto;margin-top:10px}#map svg{display:block;width:100%;min-width:900px}
+.link{stroke:#3c5488;stroke-width:2}.tile text{fill:#c9d3f0;font-size:12px;text-anchor:middle}
+.tile text.name{fill:#fff;font-size:15px;font-weight:700}.tile text.dep{fill:#000;font-weight:700}
+.tile.target{cursor:pointer}.tile.target rect{fill:#3a4c8f}
 #side{width:340px;overflow:auto;padding:12px;background:#141b33;box-sizing:border-box}
 h1{font-size:18px;margin:0 0 6px}h2{font-size:13px;margin:12px 0 4px;color:#9aa6c8}
 button{background:#26325c;color:inherit;border:1px solid #42528c;border-radius:6px;padding:6px 10px;margin:0 4px 4px 0;cursor:pointer;font:inherit}
 button:disabled{opacity:.35;cursor:default}button.on{background:#4f6bd8}
 #log div{padding:2px 0;border-bottom:1px solid #222c50}
 details p{margin:6px 0;color:#c5cde6}summary{cursor:pointer;margin-top:10px}
-@media(max-width:700px){body{flex-direction:column}#scene{flex:none;height:45vh}#side{width:100%;flex:1}}
+@media(max-width:700px){body{flex-direction:column}#scene{flex:none;height:55vh}.cell small{display:none}#side{width:100%;flex:1}}
 </style></head><body>
-<div id="scene"></div>
+<div id="scene"><div id="track"></div><div id="map"></div></div>
 <div id="side"><h1>Recursive: The Takeover</h1><div id="status">Connecting…</div><div id="buttons"></div><details open><summary><b>How to play</b></summary>
-<p>Race to step 10 on the track at the back of the board. You have 3 actions a turn.</p>
+<p>Race to step 10 on the breakthrough track above the map. You have 3 actions a turn.</p>
 <p><b>Compute and talent</b> pay for research, and it gets dearer as you climb. <b>Money</b> (with compute) pays for investing.</p>
 <p>Regions give you income each turn: chips +2 compute, energy +1 compute, talent +1 talent, market +1 money. Your home gives +1 compute.</p>
 <p><b>Def</b> (stability) is not a resource. It is how hard a region is to take: your dependence there must go above it. Each invest adds 2.</p>

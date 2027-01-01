@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { VRButton } from './vendor/VRButton.js';
 
 const NAMES = {invest:'Invest',research:'Research',resist:'Resist',spy:'Spy',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
-const GIVES = {chips:'chips: +2 compute',energy:'energy: +1 compute',talent:'talent: +1 talent',market:'market: +1 money'};
+const GIVES = {chips:'chips +2 compute',energy:'energy +1 compute',talent:'talent +1 talent',market:'market +1 money'};
 const SEATS = ['America','Europe','China','India','Gulf States','Brazil'];
 const $ = id => document.getElementById(id);
 let token = sessionStorage.getItem('takeoff');
@@ -72,11 +72,61 @@ function model() {
   return {lines, buttons};
 }
 
-// ---- 3D board
+// ---- flat board for web and mobile (the 3D board below is only seen in a headset)
+const svg = (tag, attrs, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; };
+function pickRegion(id) {
+  if (picking && state.options.find(o => o.action === picking)?.targets.some(t => t.target === id)) {
+    send({type:'act', action:picking, target:id}); picking = null;
+  }
+}
+const isHome = r => r.owner !== null && state.players[r.owner].home === r.id;
+function drawMap() {
+  const at = r => [r.x * 12.4 - 36, r.y * 10 - 34];
+  const by = Object.fromEntries(state.regions.map(r => [r.id, r]));
+  const targets = new Set(state.options?.find(o => o.action === picking)?.targets.map(t => t.target));
+  const lines = state.links.split(' ').map(l => l.split('-')).filter(([a, b]) => Math.abs(by[a].x - by[b].x) < 60).map(([a, b]) => {
+    const [x1, y1] = at(by[a]), [x2, y2] = at(by[b]);
+    return svg('line', {x1, y1, x2, y2, class:'link'});
+  });
+  const tiles = state.regions.map(r => {
+    const [x, y] = at(r), color = r.owner === null ? '#8a93a8' : state.players[r.owner].color;
+    const tile = svg('g', {transform:`translate(${x} ${y})`, class:targets.has(r.id) ? 'tile target' : 'tile', 'data-region':r.id});
+    tile.append(svg('rect', {x:-56, y:-34, width:112, height:68, rx:9, fill:'#101833', stroke:color, 'stroke-width':r.owner === null ? 2 : 5}),
+      svg('text', {y:-14, class:'name'}, r.name),
+      svg('text', {y:5}, isHome(r) ? 'home +1 compute' : GIVES[r.kind]),
+      svg('text', {y:24}, `def ${r.stability}`));
+    r.dep.map((v, i) => [v, i]).filter(([v]) => v).forEach(([v, i], n) => tile.append(
+      svg('circle', {cx:46 - n * 20, cy:34, r:10, fill:state.players[i].color}), svg('text', {x:46 - n * 20, y:39, class:'dep'}, v)));
+    tile.addEventListener('click', () => pickRegion(r.id));
+    return tile;
+  });
+  const map = svg('svg', {viewBox:'0 0 1240 745'});
+  map.append(...lines, ...tiles);
+  $('map').replaceChildren(map);
+}
+function drawFlatTrack() {
+  const head = el('div', '', {className:'lane'});
+  head.append(el('b', 'Breakthrough'), ...Array.from({length:state.top + 1}, (_, n) => {
+    const cell = el('span', String(n), {className:'cell'});
+    if (n) cell.append(el('small', `${state.prices[n - 1]}+${state.prices[n - 1]}`));
+    return cell;
+  }));
+  $('track').replaceChildren(head, ...state.players.map((p, i) => {
+    const lane = el('div', '', {className:`lane${i === state.turn ? ' now' : ''}${p.out ? ' out' : ''}`});
+    const name = el('b', `${label(p)}${p.human ? '' : ' (AI)'}${p.out ? ' out' : ''}`); name.style.color = p.color;
+    lane.append(name, ...Array.from({length:state.top + 1}, (_, n) => {
+      const cell = el('span', n === p.progress ? String(n) : '', {className:'cell'});
+      if (n <= p.progress) cell.style.background = n === p.progress ? p.color : p.color + '55';
+      return cell;
+    }));
+    return lane;
+  }));
+}
+
+// ---- 3D board, for headsets
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.xr.enabled = true;
-$('scene').append(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#0b1020');
 const camera = new THREE.PerspectiveCamera(45, 1, .05, 50);
 scene.add(new THREE.HemisphereLight('#ffffff', '#223', 2.2));
@@ -181,7 +231,10 @@ function render() {
   $('buttons').replaceChildren(...m.buttons.map(b => el('button', b.text, {onclick:b.fn, disabled:!b.on, className:b.hl ? 'on' : ''})));
   $('log').replaceChildren();
   track.mesh.visible = !state.lobby;
+  if (state.lobby) { $('map').replaceChildren(); $('track').replaceChildren(); }
   if (!state.lobby) {
+    drawMap();
+    drawFlatTrack();
     drawBoard();
     drawTrack();
     $('log').append(...state.log.map(l => el('div', l)));
@@ -198,15 +251,8 @@ function hitTest() {
   if (found.object === panel.mesh) {
     const x = found.uv.x * 1024, y = (1 - found.uv.y) * 1024;
     hits.find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h)?.fn();
-  } else if (picking && state.options.find(o => o.action === picking)?.targets.some(t => t.target === found.object.userData.region)) {
-    send({type:'act', action:picking, target:found.object.userData.region}); picking = null;
-  }
+  } else pickRegion(found.object.userData.region);
 }
-renderer.domElement.addEventListener('click', e => {
-  const b = renderer.domElement.getBoundingClientRect();
-  ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -(e.clientY - b.top) / b.height * 2 + 1), camera);
-  hitTest();
-});
 for (let i = 0; i < 2; i++) {
   const c = renderer.xr.getController(i);
   c.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -2)])));
@@ -216,16 +262,8 @@ for (let i = 0; i < 2; i++) {
   scene.add(c);
 }
 renderer.xr.addEventListener('sessionstart', () => { panel.mesh.visible = true; });
-renderer.xr.addEventListener('sessionend', () => { panel.mesh.visible = false; resize(); });
+renderer.xr.addEventListener('sessionend', () => { panel.mesh.visible = false; });
 navigator.xr?.isSessionSupported('immersive-vr').then(ok => { if (ok) document.body.append(VRButton.createButton(renderer)); });
 
-function resize() {
-  const {clientWidth:w, clientHeight:h} = $('scene');
-  renderer.setSize(w, h); camera.aspect = w / h;
-  // Pull the camera back until the whole table width fits.
-  const d = Math.max(2.5, 1.3 / (Math.tan(camera.fov * Math.PI / 360) * camera.aspect));
-  camera.position.set(0, .8 + d * .82, -1.3 + d * .57); camera.lookAt(0, .9, -1.45); camera.updateProjectionMatrix();
-}
-addEventListener('resize', resize); resize();
 renderer.setAnimationLoop(() => renderer.render(scene, camera));
 connect();
