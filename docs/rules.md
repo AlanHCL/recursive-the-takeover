@@ -31,7 +31,7 @@ There are always six countries. Any country without a person is played by the AI
 
 ## The map
 
-Regions are neighbours if they share land or a sea route. Sea routes are the dotted lines.
+Regions are neighbours if a dotted line joins them on the map: gold over land, blue over sea.
 
 | Region gives | Each turn | Regions |
 | --- | --- | --- |

@@ -138,6 +138,14 @@ const RES = ['money', 'compute', 'talent'];
 // The links that cross water. The number bends the line to one side, to keep it clear of tiles and land.
 const SEA = {'can-uk':-.22, 'use-uk':.12, 'bra-waf':.25, 'uk-nor':-.25, 'uk-weu':.25, 'weu-naf':.25,
   'chn-twn':-.25, 'kor-jpn':-.3, 'jpn-twn':.2, 'twn-sea':.15, 'sea-aus':.2, 'jpn-usw':0};
+// Every other link is over land: you can invest or attack along these too.
+function landRoutes(at) {
+  const by = Object.fromEntries(state.regions.map(r => [r.id, r]));
+  return state.links.split(' ').filter(l => !(l in SEA)).map(l => {
+    const [[x1, y1], [x2, y2]] = l.split('-').map(id => at(by[id]));
+    return svg('path', {d:`M${x1} ${y1} L${x2} ${y2}`, class:'route land-route'});
+  });
+}
 function seaRoutes(at) {
   const by = Object.fromEntries(state.regions.map(r => [r.id, r]));
   const line = d => svg('path', {d, class:'route'});
@@ -220,7 +228,7 @@ function drawMap() {
     return tile;
   });
   const map = svg('svg', {viewBox:'0 0 1240 765'});
-  map.append(svg('path', {d:LAND, class:'land'}), ...seaRoutes(at), ...tiles, ...eventCard());
+  map.append(svg('path', {d:LAND, class:'land'}), ...landRoutes(at), ...seaRoutes(at), ...tiles, ...eventCard());
   $('map').replaceChildren(map);
   return map;
 }

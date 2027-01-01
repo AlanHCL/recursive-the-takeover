@@ -13,7 +13,7 @@ body{margin:0;background:#0b1020;color:#e8ecf8;font:14px system-ui,sans-serif;di
 #map{overflow:auto;margin-top:8px}#map svg{display:block;width:100%;min-width:760px;max-height:calc(100vh - 385px);margin:0 auto}
 .lane .flag{width:18px;height:12px;vertical-align:-1px;margin-right:4px}
 .icon{width:1.15em;height:1.15em;vertical-align:-.2em;margin:0 1px}
-.land{fill:#233a5e;stroke:#4a6a9c;stroke-width:1}.route{fill:none;stroke:#a8dcff;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:.1 10}.route-name{fill:#a8dcff;font-size:13px}.event-card{cursor:pointer}.card-face{fill:#fbf3dd;stroke:#ffd66b;stroke-width:3}.event-card text{fill:#231c10}.event-card .card-round{font-size:10px;font-weight:700;letter-spacing:.1em;fill:#8a6d25}.event-card .card-title{font-size:14.5px;font-weight:700}.event-card .card-about{font-size:12px}.event-card .card-change{font-size:12px;font-weight:600}.event-card .card-close{font-size:14px}.card-rule{stroke:#d9c690}.changed{outline:2px solid #ffd66b;outline-offset:-1px;border-radius:4px}.tile text{fill:#c9d3f0;font-size:12px;text-anchor:middle}
+.land{fill:#233a5e;stroke:#4a6a9c;stroke-width:1}.route{fill:none;stroke:#a8dcff;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:.1 10}.land-route{stroke:#f0d58c}.route-name{fill:#a8dcff;font-size:13px}.event-card{cursor:pointer}.card-face{fill:#fbf3dd;stroke:#ffd66b;stroke-width:3}.event-card text{fill:#231c10}.event-card .card-round{font-size:10px;font-weight:700;letter-spacing:.1em;fill:#8a6d25}.event-card .card-title{font-size:14.5px;font-weight:700}.event-card .card-about{font-size:12px}.event-card .card-change{font-size:12px;font-weight:600}.event-card .card-close{font-size:14px}.card-rule{stroke:#d9c690}.changed{outline:2px solid #ffd66b;outline-offset:-1px;border-radius:4px}.tile text{fill:#c9d3f0;font-size:12px;text-anchor:middle}
 .tile text.name{fill:#fff;font-size:13px;font-weight:700}.tile text.adds{fill:#fff;font-size:16px;font-weight:700}.tile.owned text{fill:#0b1020}.tile text.dep{fill:#000;font-weight:700}
 .tile.open{cursor:pointer}.tile.open rect:first-of-type{stroke:#fff;stroke-width:3;stroke-dasharray:7 4}.tile.open:hover rect:first-of-type{stroke-dasharray:none}.tile.target{cursor:pointer}.tile.target rect{fill:#3a4c8f}
 #side{width:340px;overflow:auto;padding:12px;background:#141b33;box-sizing:border-box}
@@ -129,7 +129,7 @@ body:not([data-tab=actions]) #buttons,body:not([data-tab=map]) #map,body:not([da
 <ul><li>Your home gives 1 of each.</li><li>Other regions give what their tile shows.</li></ul>
 <h3>Regions</h3>
 <ul>
-<li>Regions are neighbours if they share land or a dotted sea route.</li>
+<li>Regions are neighbours if a dotted line joins them: gold over land, blue over sea.</li>
 <li><b>Invest</b> (1 money, 1 chip): adds 2 points in a region next to yours. Go above its loyalty to take it.</li>
 <li>A neutral region falls to one invest. A held region has loyalty 4, a home 5.</li>
 <li><b>Protect - Raise loyalty</b> (1 money): adds 1, up to 8.</li>
