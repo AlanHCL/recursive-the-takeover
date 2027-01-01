@@ -51,7 +51,7 @@ Regions are mostly won by influence, not dice combat.
 
 A rival that takes over a region takes that territory from you. You are eliminated only when you have no territories left.
 
-A player protects a region they hold by spending money to remove rivals' points from it: one action, 1 money for each point, strongest rival first. A player who cannot pay for all the points removes as many as they can afford.
+A player protects a region they hold with one action, in either of two ways. Raise loyalty: pay 1 money to add 1, up to 8; it is lost if the region is taken. Remove rivals: pay 1 money for each rival point removed, strongest rival first, as many as can be paid for.
 
 ## Tension and war
 
@@ -75,7 +75,8 @@ Rivals can copy any technology except the final breakthrough, so no one gets far
 
 The breakthrough is step 10 on a public track, aiming for a game of about an hour. *(All details below are proposed and need playtesting.)*
 
-- A research action moves a player up one step. It costs compute and talent, each: 1 for steps 1–3, 2 for steps 4–7 and 3 for steps 8–10.
+- A research action moves a player up one step. It costs compute and talent, each: 1 for steps 1 and 2, then 1 more every second step, up to 5 for steps 9 and 10.
+- Being high on the track pays extra money each turn: +1 at steps 5 and 6, +2 at 7 and 8, +3 at 9 and 10.
 - A player can research at most twice a turn, so progress has a speed limit.
 - A player three or more steps behind the leader gets one free step each round, through copying.
 - Sabotage knocks a rival back one step.

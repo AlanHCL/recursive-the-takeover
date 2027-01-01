@@ -30,8 +30,8 @@ const SEATS: [(&str, &str, &str); 6] = [
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Action { Invest, University, Fab, Research, Resist, StealChips, StealTalent, Sabotage, Push, Attack }
-pub const ACTIONS: [Action; 10] = [Action::Invest, Action::University, Action::Fab, Action::Research, Action::Resist, Action::StealChips, Action::StealTalent, Action::Sabotage, Action::Push, Action::Attack];
+pub enum Action { Invest, University, Fab, Research, Resist, Fortify, StealChips, StealTalent, Sabotage, Push, Attack }
+pub const ACTIONS: [Action; 11] = [Action::Invest, Action::University, Action::Fab, Action::Research, Action::Resist, Action::Fortify, Action::StealChips, Action::StealTalent, Action::Sabotage, Action::Push, Action::Attack];
 
 /// A region id, a seat number, or nothing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -39,7 +39,7 @@ pub const ACTIONS: [Action; 10] = [Action::Invest, Action::University, Action::F
 pub enum Target { None, Seat(usize), Region(String) }
 
 #[derive(Serialize)]
-pub struct Region { pub id: &'static str, pub name: &'static str, pub x: i32, pub y: i32, pub kind: &'static str, pub owner: Option<usize>, pub dep: [i32; 6], pub stability: i32, pub universities: i32, pub fabs: i32 }
+pub struct Region { pub id: &'static str, pub name: &'static str, pub x: i32, pub y: i32, pub kind: &'static str, pub owner: Option<usize>, pub dep: [i32; 6], pub stability: i32, pub universities: i32, pub fabs: i32, pub fortified: i32 }
 
 #[derive(Serialize)]
 pub struct Player { pub country: &'static str, pub home: &'static str, pub color: &'static str, pub human: bool, pub progress: i32, pub money: i32, pub compute: i32, pub talent: i32, pub out: bool }
@@ -73,9 +73,13 @@ pub struct Game {
 /// money, compute, talent
 type Cost = (i32, i32, i32);
 
-/// Compute and talent (each) needed for the next step: 1 for steps 1-3, 2 for steps 4-7, 3 for steps 8-10.
+/// Compute and talent (each) needed for the next step: 1 for steps 1-2, then 1 more every second step, up to 5 for steps 9-10.
 pub fn research_price(progress: i32) -> i32 { PRICES[(progress.clamp(0, TOP - 1)) as usize] }
-const PRICES: [i32; 10] = [1, 1, 1, 2, 2, 2, 2, 3, 3, 3];
+const PRICES: [i32; 10] = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5];
+/// Extra money each turn for being high on the track: 1 at steps 5-6, 2 at 7-8, 3 at 9-10.
+pub fn money_bonus(progress: i32) -> i32 { if progress > 4 { (progress - 3) / 2 } else { 0 } }
+/// The most loyalty Protect can raise a region to.
+const LOYALTY_MAX: i32 = 8;
 const CHIP_COMPUTE: i32 = 2;
 /// Money for a University or a Fab, and how many of the two together a region can hold.
 const BUILD_COST: i32 = 5;
@@ -83,7 +87,7 @@ const BUILD_MAX: i32 = 2;
 
 impl Game {
     pub fn new(humans: [bool; 6], seed: u64) -> Game {
-        let regions = REGIONS.iter().map(|&(id, name, x, y, kind)| Region { id, name, x, y, kind, owner: None, dep: [0; 6], stability: 3, universities: 0, fabs: 0 }).collect();
+        let regions = REGIONS.iter().map(|&(id, name, x, y, kind)| Region { id, name, x, y, kind, owner: None, dep: [0; 6], stability: 3, universities: 0, fabs: 0, fortified: 0 }).collect();
         let players = SEATS.iter().enumerate().map(|(i, &(country, home, color))| Player {
             country, home, color, human: humans[i], progress: 0, money: 1, compute: 1, talent: 1, out: false,
         }).collect();
@@ -104,7 +108,7 @@ impl Game {
 
     fn refresh(&mut self) {
         for r in &mut self.regions {
-            r.stability = match r.owner { None => NEUTRAL, Some(o) if self.players[o].home == r.id => 5, Some(_) => 4 };
+            r.stability = match r.owner { None => NEUTRAL, Some(o) if self.players[o].home == r.id => 5, Some(_) => 4 } + r.fortified;
         }
     }
 
@@ -130,6 +134,7 @@ impl Game {
                 let points = match t { Target::Region(id) => self.rival_points(self.region(id), self.turn), _ => 1 };
                 (points.min(self.players[self.turn].money).max(1), 0, 0)
             }
+            Action::Fortify => (1, 0, 0),
             Action::StealChips | Action::StealTalent => (2, 0, 0),
             Action::Sabotage => (3, 0, 1),
             Action::Push => (1, 0, 0),
@@ -147,6 +152,7 @@ impl Game {
             Action::Invest => ids(&|r| self.near(me, r) && r.owner != Some(me)),
             Action::University | Action::Fab => ids(&|r| r.owner == Some(me) && r.universities + r.fabs < BUILD_MAX),
             Action::Research => if self.researched < 2 && p.progress < TOP { vec![Target::None] } else { vec![] },
+            Action::Fortify => ids(&|r| r.owner == Some(me) && r.stability < LOYALTY_MAX),
             Action::Resist => ids(&|r| r.owner == Some(me) && Self::top_rival(r, me).is_some()),
             Action::StealChips => rivals().filter(|&j| self.players[j].compute > 0).map(Target::Seat).collect(),
             Action::StealTalent => rivals().filter(|&j| self.players[j].talent > 0).map(Target::Seat).collect(),
@@ -161,6 +167,7 @@ impl Game {
         let old = self.regions[r].owner;
         self.regions[r].owner = Some(i);
         self.regions[r].dep = [0; 6];
+        self.regions[r].fortified = 0;
         self.say(format!("{} takes {}.", self.name(i), self.regions[r].name));
         if let Some(o) = old {
             if o != i && self.owned(o) == 0 {
@@ -199,6 +206,12 @@ impl Game {
                 let r = self.idx(&id);
                 self.regions[r].fabs += 1;
                 self.say(format!("{who} builds a Fab in {}.", self.regions[r].name));
+            }
+            (Action::Fortify, Target::Region(id)) => {
+                let r = self.idx(&id);
+                self.regions[r].fortified += 1;
+                self.refresh();
+                self.say(format!("{who} raises loyalty in {} to {}.", self.regions[r].name, self.regions[r].stability));
             }
             (Action::Resist, Target::Region(id)) => {
                 let r = self.idx(&id);
@@ -257,6 +270,7 @@ impl Game {
             if r.id == self.players[i].home { m += 1; c += 1; t += 1; continue; }
             match r.kind { "market" => m += 1, "talent" => t += 1, "chips" => c += CHIP_COMPUTE, _ => c += 1 }
         }
+        m += money_bonus(self.players[i].progress);
         let div = if self.war { 2 } else { 1 };
         (m / div, c / div, t / div)
     }
@@ -563,6 +577,22 @@ mod tests {
         g.players[0].money = 3;
         assert!(g.act(Action::Resist, home()));
         assert_eq!((g.players[0].money, g.regions[r].dep[2]), (2, 0), "pays only for what is there");
+    }
+
+    #[test]
+    fn loyalty_can_be_raised_and_the_track_pays_money() {
+        let mut g = Game::new([true; 6], 1);
+        let r = g.idx("usw");
+        g.players[0].money = 9;
+        let before = g.regions[r].stability;
+        assert!(g.act(Action::Fortify, Target::Region("usw".into())));
+        assert_eq!((g.regions[r].stability, g.players[0].money), (before + 1, 8));
+        assert!(!g.act(Action::Fortify, Target::Region("chn".into())), "not yours");
+        assert_eq!((0..=10).map(money_bonus).collect::<Vec<_>>(), [0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3]);
+        assert_eq!((0..10).map(research_price).collect::<Vec<_>>(), [1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
+        let money = g.income(0).0;
+        g.players[0].progress = 7;
+        assert_eq!(g.income(0).0, money + 2);
     }
 
     #[test]

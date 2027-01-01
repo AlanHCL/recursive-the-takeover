@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { LAND } from './land.js';
 
-const NAMES = {invest:'Invest',university:'Build - University',fab:'Build - Fab',research:'Research',resist:'Protect',stealchips:'Spy - Steal chips',stealtalent:'Spy - Steal talent',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
+const NAMES = {invest:'Invest',university:'Build - University',fab:'Build - Fab',research:'Research',resist:'Protect - Remove rivals',fortify:'Protect - Raise loyalty',stealchips:'Spy - Steal chips',stealtalent:'Spy - Steal talent',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
 // How the actions are grouped in the side menu.
-const GROUPS = {invest:'Territory', resist:'Territory', attack:'Territory', university:'Grow', fab:'Grow', research:'Grow',
+const GROUPS = {invest:'Territory', resist:'Territory', fortify:'Territory', attack:'Territory', university:'Grow', fab:'Grow', research:'Grow',
   stealchips:'Rivals', stealtalent:'Rivals', sabotage:'Rivals', push:'Rivals'};
 const GIVES = {chips:'chips +2 compute',energy:'energy +1 compute',talent:'talent +1 talent',market:'market +1 money'};
 const SEATS = ['America','Europe','China','India','Gulf States','Brazil'];
@@ -170,6 +170,8 @@ function incomeData(i) {
     const key = {compute:'fabs', talent:'universities'}[res];
     for (const r of s.regions) if (r.owner === i && r[key]) parts.push(`${r[key]} ${res === 'talent' ? 'University' : 'Fab'} in ${r.name}`);
     const more = s.regions.filter(r => r.owner !== i && !isHome(r) && kinds[res].includes(r.kind)).map(r => r.name);
+    const extra = res === 'money' ? s.bonus[s.players[i].progress] : 0;
+    if (extra) parts.push(`${extra} for being at step ${s.players[i].progress}`);
     return {res, n:s.income[i][k], from:(parts.join(' + ') || 'no regions give this') + (s.war ? ', halved by war' : ''),
       more:`Get more by taking ${more.join(', ')}.`};
   });
@@ -193,9 +195,10 @@ function drawFlatTrack() {
         line.append(icon(res));
         cell.append(line);
       }
+      if (state.bonus[n]) { const pay = el('small', `+${state.bonus[n]}`, {className:'pay', title:'Extra money each turn'}); pay.append(icon('money')); cell.append(pay); }
       return cell;
     }));
-  $('track').replaceChildren(el('div', 'Held now (and gained each turn) · Breakthrough track, with the price of each step', {className:'caption'}), head,
+  $('track').replaceChildren(el('div', 'Held now (and gained each turn) · Breakthrough track: price of each step, and extra money a turn once there', {className:'caption'}), head,
     ...state.players.map((p, i) => {
       const lane = el('div', '', {className:`lane${i === state.turn ? ' now' : ''}${p.out ? ' out' : ''}`});
       const name = el('b', `${label(p)}${p.human ? '' : ' (AI)'}${p.out ? ' out' : ''}`); name.style.color = p.color; name.prepend(flag(i));
@@ -364,15 +367,17 @@ function drawHeadsetMap(source) {
 function drawHeadsetTrack() {
   clear(track);
   const g = track.g, left = 760, step = (track.w - left - 12) / (state.top + 1), col = k => 400 + k * 130;
-  g.fillStyle = '#9aa6c8'; g.font = '26px system-ui'; g.fillText('Held now (and gained each turn) · Breakthrough track, with the price of each step', 16, 30);
+  g.fillStyle = '#9aa6c8'; g.font = '26px system-ui'; g.fillText('Held now (and gained each turn) · Breakthrough track: price of each step, and extra money a turn once there', 16, 30);
   g.fillStyle = '#fff'; g.font = 'bold 30px system-ui'; g.fillText('Player', 16, 100);
   RES.forEach((res, k) => art(g, `i-${res}`, col(k) - 4, 72, 36));
   for (let n = 0; n <= state.top; n++) {
     const x = left + n * step, mid = x + step / 2;
-    g.fillStyle = '#1c2647'; g.fillRect(x, 44, step - 4, 96);
+    g.fillStyle = '#1c2647'; g.fillRect(x, 44, step - 4, 104);
     g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 30px system-ui'; g.fillText(n, mid, 72);
     g.fillStyle = '#c9d3f0'; g.font = '26px system-ui';
-    if (n) ['compute', 'talent'].forEach((res, k) => { g.fillText(state.prices[n - 1], mid - 14, 102 + k * 30); art(g, `i-${res}`, mid, 81 + k * 30, 26); });
+    g.font = '23px system-ui';
+    if (n) ['compute', 'talent'].forEach((res, k) => { g.fillText(state.prices[n - 1], mid - 13, 97 + k * 24); art(g, `i-${res}`, mid, 78 + k * 24, 23); });
+    if (state.bonus[n]) { g.fillStyle = '#8fd6a8'; g.fillText(`+${state.bonus[n]}`, mid - 18, 145); art(g, 'i-money', mid, 126, 23); }
   }
   state.players.forEach((p, i) => {
     const y = 148 + i * 45;
