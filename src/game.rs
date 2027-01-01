@@ -81,7 +81,7 @@ pub struct Game {
     pub phase: Phase,
     pub log: Vec<String>,
     pub card: Option<Card>,
-    /// Extra money every market pays a turn: one for each Productivity increase drawn so far.
+    /// Extra money every built Market pays a turn: one for each Productivity increase drawn so far.
     pub productivity: i32,
     pub triggered: u32,
     rng: StdRng,
@@ -274,16 +274,16 @@ impl Game {
             m += r.markets * (1 + self.productivity);
             // Every home supplies one of each, so no seat starts ahead.
             if r.id == self.players[i].home { m += 1; c += 1; t += 1; continue; }
-            match r.kind { "market" => m += 1 + self.productivity, "talent" => t += 1, "chips" => c += CHIP_COMPUTE, _ => c += 1 }
+            match r.kind { "market" => m += 1, "talent" => t += 1, "chips" => c += CHIP_COMPUTE, _ => c += 1 }
         }
         let div = if self.war { 2 } else { 1 };
         // War halves what the regions give, not the bonus for being high on the track.
         (m / div + money_bonus(self.players[i].progress), c / div, t / div)
     }
 
-    /// How many markets a seat holds: market regions other than its home, and Markets it has built.
+    /// How many Markets a seat holds that players have built. The map's market regions do not count.
     fn markets(&self, i: usize) -> i32 {
-        self.regions.iter().filter(|r| r.owner == Some(i)).map(|r| r.markets + i32::from(r.kind == "market" && r.id != self.players[i].home)).sum()
+        self.regions.iter().filter(|r| r.owner == Some(i)).map(|r| r.markets).sum()
     }
 
     pub fn end_turn(&mut self) {
@@ -343,7 +343,7 @@ impl Game {
                 if let Some(&i) = alive.iter().max_by_key(|&&i| self.players[i].progress) { self.players[i].money = (self.players[i].money - 2).max(0); }
                 self.say("Scandal: the leader loses 2 money.");
             }
-            3 => { self.productivity += 1; self.say("Productivity increase: every market pays 1 more money a turn from now on."); }
+            3 => { self.productivity += 1; self.say("Productivity increase: every built Market pays 1 more money a turn from now on."); }
             _ => { self.tension = (self.tension - 2).max(0); self.say("Summit: tension -2."); }
         }
         self.tension = if due { 10 } else { self.tension.min(10) };
@@ -369,7 +369,7 @@ impl Game {
                 let n = self.markets(i);
                 if n > 0 { changes.push(Change { seat: Some(i), what: "money", text: format!("+{n} a turn") }); }
             }
-            if changes.is_empty() { changes.push(Change { seat: None, what: "", text: "Nobody holds a market yet".into() }); }
+            if changes.is_empty() { changes.push(Change { seat: None, what: "", text: "Nobody has built a Market yet".into() }); }
         }
         if was != self.tension { changes.push(Change { seat: None, what: "", text: format!("Tension {was} → {}", self.tension) }); }
         if fighting != self.war { changes.push(Change { seat: None, what: "", text: if self.war { "WAR begins" } else { "The war ends" }.into() }); }
@@ -637,15 +637,15 @@ mod tests {
     }
 
     #[test]
-    fn a_productivity_increase_makes_every_market_pay_more_for_good() {
+    fn a_productivity_increase_makes_built_markets_pay_more_for_good() {
         let mut g = Game::new([true; N], 1);
         let (r, home) = (g.idx("use"), g.idx("usw"));
         g.regions[r].owner = Some(0);
         g.regions[home].markets = 1;
         let before = g.income(0).0;
         g.productivity = 2;
-        assert_eq!(g.income(0).0, before + 4, "a market region and a built Market, two more each");
-        assert_eq!(g.income(1).0, 1, "a home alone holds no market");
+        assert_eq!(g.income(0).0, before + 2, "the built Market pays two more, the market region no more");
+        assert_eq!(g.income(1).0, 1, "a home alone has no built Market");
     }
 
     #[test]

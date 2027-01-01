@@ -110,10 +110,10 @@ Draw it where everyone can see it, and say what changed.
 | 1 | Breakthrough | Every country tied for furthest behind moves up one step, though never to step 10 |
 | 2 | Chip embargo | Everyone loses 1 chip, and tension rises by 2 |
 | 3 | Scandal | The leader on the track loses 2 money |
-| 4 | Productivity increase | From now on, every market pays 1 more money a turn |
+| 4 | Productivity increase | From now on, every built Market pays 1 more money a turn |
 | 5 | Summit | Tension falls by 2 |
 
-A market is a market region, other than a home, or a Market that has been built. Productivity increases add up: after two, each market pays 3 money a turn. Mark each one on the board.
+Only Markets that players have built earn more; market regions on the map still pay 1. Productivity increases add up: after two, each built Market pays 3 money a turn. Mark each one on the board.
 
 Tension never goes above 10 or below 0. Once it reaches 10 in peacetime, an event cannot stop the war.
 

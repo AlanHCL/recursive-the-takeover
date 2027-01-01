@@ -129,7 +129,7 @@ function loyalty(r) {
 function adds(r) {
   const g = svg('g', {}), list = isHome(r) ? RES : [ADDS[r.kind][1]];
   const width = 24 + list.length * 20;
-  const n = isHome(r) ? 1 : ADDS[r.kind][0] + (r.kind === 'market' ? state.productivity : 0);
+  const n = isHome(r) ? 1 : ADDS[r.kind][0];
   g.append(svg('text', {x:-width / 2 + 11, y:7, class:'adds'}, `+${n}`),
     ...list.map((res, k) => icon(res, {x:-width / 2 + 24 + k * 20, y:-8, width:19, height:19})));
   return g;
@@ -164,7 +164,7 @@ function seaRoutes(at) {
 // The event card is dealt onto the middle of the map, and stays until someone puts it away.
 const CARD = {w:178, scale:2};
 const EVENTS = {Breakthrough:['All furthest behind', 'move up one step.'], 'Chip embargo':['Everyone loses 1 chip.', 'Tension +2.'],
-  Scandal:['The leader loses', '2 money.'], 'Productivity increase':['Every market pays 1 more', 'a turn from now on.'], Summit:['Tension −2.', '']};
+  Scandal:['The leader loses', '2 money.'], 'Productivity increase':['Built Markets pay 1 more', 'a turn from now on.'], Summit:['Tension −2.', '']};
 let putAway = 0;
 const lastCard = () => state.card && state.card.round === state.round - 1 ? state.card : null;
 const shownCard = () => lastCard()?.round === putAway ? null : lastCard();
@@ -239,7 +239,7 @@ function incomeData(i) {
   return RES.map((res, k) => {
     const held = s.regions.filter(r => r.owner === i && (isHome(r) || kinds[res].includes(r.kind)));
     const market = 1 + s.productivity;
-    const parts = held.map(r => `${isHome(r) ? 1 : r.kind === 'chips' ? 2 : r.kind === 'market' ? market : 1} ${r.name}`);
+    const parts = held.map(r => `${isHome(r) ? 1 : r.kind === 'chips' ? 2 : 1} ${r.name}`);
     const key = {money:'markets', compute:'fabs', talent:'universities'}[res];
     for (const r of s.regions) if (r.owner === i && r[key]) parts.push(`${r[key] * (key === 'markets' ? market : 1)} ${BUILDINGS[key]} in ${r.name}`);
     const more = s.regions.filter(r => r.owner !== i && !isHome(r) && kinds[res].includes(r.kind)).map(r => r.name);
