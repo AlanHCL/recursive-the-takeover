@@ -146,17 +146,25 @@ function drawMap() {
   const map = svg('svg', {viewBox:'0 0 1240 765'});
   map.append(svg('path', {d:LAND, class:'land'}), ...tiles);
   $('map').replaceChildren(map);
+  return map;
 }
-// Where a player's next income comes from, one line per resource.
-function incomeSources(i) {
+// Where a player's next income comes from, one entry per resource (both views use this).
+function incomeData(i) {
   const s = state, kinds = {money:['market'], compute:['chips', 'energy'], talent:['talent']};
   return RES.map((res, k) => {
     const held = s.regions.filter(r => r.owner === i && (isHome(r) || kinds[res].includes(r.kind)));
-    const parts = [...held.map(r => `${!isHome(r) && r.kind === 'chips' ? 2 : 1} ${r.name}`)];
+    const parts = held.map(r => `${!isHome(r) && r.kind === 'chips' ? 2 : 1} ${r.name}`);
     const more = s.regions.filter(r => r.owner !== i && !isHome(r) && kinds[res].includes(r.kind)).map(r => r.name);
+    return {res, n:s.income[i][k], from:(parts.join(' + ') || 'no regions give this') + (s.war ? ', halved by war' : ''),
+      more:`Get more by taking ${more.join(', ')}.`};
+  });
+}
+// Whose income to explain: yours on your turn, otherwise your first seat.
+const incomeSeat = () => state.mine.includes(state.turn) ? state.turn : state.mine[0];
+function incomeSources(i) {
+  return incomeData(i).map(d => {
     const row = el('div', '');
-    row.append(el('b', `+${s.income[i][k]} `), icon(res), ' from ', (parts.join(' + ') || 'no regions give this') + (s.war ? ', halved by war' : ''),
-      el('small', `Get more by taking ${more.join(', ')}.`));
+    row.append(el('b', `+${d.n} `), icon(d.res), ' from ', d.from, el('small', d.more));
     return row;
   });
 }
@@ -187,107 +195,164 @@ function drawFlatTrack() {
       }));
       return lane;
     }));
-  const who = state.mine.includes(state.turn) ? state.turn : state.mine[0];
+  const who = incomeSeat();
   $('income').replaceChildren(...(who === undefined ? [] : [el('h2', `Where ${label(state.players[who])}'s income comes from`), ...incomeSources(who)]));
 }
 
-// ---- 3D board, for headsets
+// ---- headset view: the web page's layout on a wall in front of you
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.xr.enabled = true;
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#0b1020');
 const camera = new THREE.PerspectiveCamera(45, 1, .05, 50);
-scene.add(new THREE.HemisphereLight('#ffffff', '#223', 2.2));
-const table = new THREE.Group(); table.position.set(0, .8, -1.3); scene.add(table);
-const sea = new THREE.Mesh(new THREE.BoxGeometry(2.3, .04, 1.5), new THREE.MeshStandardMaterial({color:'#12305a'}));
-sea.position.y = -.02; table.add(sea);
-const pos = r => new THREE.Vector3((r.x - 53) * .022, 0, (r.y - 41) * .019);
 
 function canvasPlane(w, h, mw, mh) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), new THREE.MeshBasicMaterial({map:tex, transparent:true}));
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), new THREE.MeshBasicMaterial({map:tex, toneMapped:false}));
   return {mesh, g:c.getContext('2d'), tex, w, h};
 }
-const tiles = {};
-function buildBoard() {
-  const links = state.links.split(' ').map(l => l.split('-'));
-  const by = Object.fromEntries(state.regions.map(r => [r.id, r]));
-  const pts = links.filter(([a, b]) => Math.abs(by[a].x - by[b].x) < 60).flatMap(([a, b]) => [pos(by[a]).setY(.004), pos(by[b]).setY(.004)]);
-  table.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color:'#5f7fb8'})));
-  for (const r of state.regions) {
-    const hex = new THREE.Mesh(new THREE.CylinderGeometry(.07, .075, .03, 6), new THREE.MeshStandardMaterial());
-    hex.position.copy(pos(r)).setY(.015); hex.userData.region = r.id;
-    const tag = canvasPlane(256, 104, .19, .077);
-    tag.mesh.position.copy(pos(r)).add(new THREE.Vector3(0, .06, .05)); tag.mesh.rotation.x = -.85;
-    table.add(hex, tag.mesh);
-    tiles[r.id] = {hex, tag};
-  }
-}
-function drawBoard() {
-  if (!Object.keys(tiles).length) buildBoard();
-  const targets = new Set(state.options?.find(o => o.action === picking)?.targets.map(t => t.target));
-  for (const r of state.regions) {
-    const {hex, tag} = tiles[r.id];
-    const color = r.owner === null ? '#8a93a8' : state.players[r.owner].color;
-    hex.material.color.set(color);
-    hex.material.emissive.set(targets.has(r.id) ? '#ffffff' : '#000000'); hex.material.emissiveIntensity = .45;
-    const g = tag.g; g.clearRect(0, 0, 256, 104);
-    g.fillStyle = 'rgba(8,12,28,.85)'; g.beginPath(); g.roundRect(0, 0, 256, 104, 14); g.fill();
-    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 28px system-ui'; g.fillText(r.name, 128, 32, 244);
-    g.font = '22px system-ui'; g.fillStyle = '#aeb9da'; const home = r.owner !== null && state.players[r.owner].home === r.id;
-    g.fillText(`${home ? 'home: +1 of each' : GIVES[r.kind]} · def ${r.stability}`, 128, 62, 244);
-    const dep = r.dep.map((v, i) => [v, i]).filter(([v]) => v);
-    dep.forEach(([v, i], n) => { g.fillStyle = state.players[i].color; g.font = 'bold 28px system-ui'; g.fillText(v, 128 + (n - (dep.length - 1) / 2) * 38, 95); });
-    tag.tex.needsUpdate = true;
-  }
-}
+// Track on top, map in the middle, news underneath, as on the web page.
+const board = new THREE.Group(); board.position.set(0, 1.3, -1.6); board.rotation.x = -.1; board.visible = false; scene.add(board);
+const track = canvasPlane(2048, 420, 1.8, .369), map = canvasPlane(2480, 1530, 1.8, 1.11), news = canvasPlane(2048, 420, 1.8, .369);
+track.mesh.position.y = .75; news.mesh.position.y = -.75;
+board.add(track.mesh, map.mesh, news.mesh);
 
-// ---- breakthrough track, standing along the back of the board
-const track = canvasPlane(2048, 520, 2.3, .584);
-track.mesh.position.set(0, .26, -.9); track.mesh.rotation.x = -.35; track.mesh.visible = false; table.add(track.mesh);
-function drawTrack() {
-  const g = track.g, left = 300, step = (2048 - left - 20) / (state.top + 1);
-  track.mesh.visible = true;
-  g.fillStyle = '#141b33'; g.fillRect(0, 0, 2048, 520);
-  g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = 'bold 36px system-ui'; g.fillText('BREAKTHROUGH', 16, 50, left - 28);
-  g.fillStyle = '#aeb9da'; g.font = '26px system-ui'; g.fillText('price: compute + talent', 16, 100, left - 28);
+// The flags and resource icons from index.html, as images a canvas can draw.
+const ART = {};
+for (const sym of document.querySelectorAll('symbol')) {
+  const img = new Image();
+  img.onload = () => { if (state && !state.lobby) drawHeadset(); };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${sym.getAttribute('viewBox')}" width="72" height="${sym.id[0] === 'f' ? 48 : 72}">${sym.innerHTML}</svg>`);
+  ART[sym.id] = img;
+}
+function art(g, id, x, y, w, h = w) { if (ART[id].complete) g.drawImage(ART[id], x, y, w, h); }
+function clear(p, colour = '#0b1020') { p.g.fillStyle = colour; p.g.fillRect(0, 0, p.w, p.h); p.g.textAlign = 'left'; p.g.globalAlpha = 1; }
+
+// The map is the web page's own SVG, turned into a picture.
+let mapShot = 0;
+function drawHeadsetMap(source) {
+  const copy = source.cloneNode(true), NS = 'http://www.w3.org/2000/svg';
+  copy.setAttribute('width', map.w); copy.setAttribute('height', map.h); copy.setAttribute('font-family', 'system-ui, sans-serif');
+  const style = document.createElementNS(NS, 'style'); style.textContent = document.querySelector('style').textContent;
+  const defs = document.createElementNS(NS, 'defs'); defs.append(...[...document.querySelectorAll('symbol')].map(e => e.cloneNode(true)));
+  copy.prepend(style, defs);
+  const shot = ++mapShot, img = new Image();
+  img.onload = () => { if (shot !== mapShot) return; clear(map); map.g.drawImage(img, 0, 0); map.tex.needsUpdate = true; };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
+}
+function drawHeadsetTrack() {
+  clear(track);
+  const g = track.g, left = 760, step = (track.w - left - 12) / (state.top + 1), col = k => 400 + k * 130;
+  g.fillStyle = '#9aa6c8'; g.font = '26px system-ui'; g.fillText('Held now (and gained each turn) · Breakthrough track, with the price of each step', 16, 30);
+  g.fillStyle = '#fff'; g.font = 'bold 30px system-ui'; g.fillText('Player', 16, 100);
+  RES.forEach((res, k) => art(g, `i-${res}`, col(k) - 4, 72, 36));
   for (let n = 0; n <= state.top; n++) {
-    const x = left + n * step;
-    g.fillStyle = n === state.top ? '#7a2230' : n % 2 ? '#1c2647' : '#222d54'; g.fillRect(x, 0, step - 4, 520);
-    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 44px system-ui'; g.fillText(n, x + step / 2, 52);
-    g.fillStyle = '#aeb9da'; g.font = '26px system-ui';
-    if (n) g.fillText(`${state.prices[n - 1]} + ${state.prices[n - 1]}`, x + step / 2, 98);
+    const x = left + n * step, mid = x + step / 2;
+    g.fillStyle = '#1c2647'; g.fillRect(x, 44, step - 4, 96);
+    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 30px system-ui'; g.fillText(n, mid, 72);
+    g.fillStyle = '#c9d3f0'; g.font = '26px system-ui';
+    if (n) ['compute', 'talent'].forEach((res, k) => { g.fillText(state.prices[n - 1], mid - 14, 102 + k * 30); art(g, `i-${res}`, mid, 81 + k * 30, 26); });
   }
   state.players.forEach((p, i) => {
-    const y = 148 + i * 66, x = left + p.progress * step + step / 2;
-    g.globalAlpha = p.out ? .3 : 1;
-    g.textAlign = 'left'; g.fillStyle = p.color; g.font = `${i === state.turn ? 'bold ' : ''}32px system-ui`;
-    g.fillText(`${label(p)}${p.human ? '' : ' (AI)'}${p.out ? ' out' : ''}`, 20, y + 11, left - 30);
-    g.fillRect(left, y - 3, x - left, 6); g.beginPath(); g.arc(x, y, 27, 0, 7); g.fill();
-    g.textAlign = 'center'; g.fillStyle = '#0b1020'; g.font = 'bold 30px system-ui'; g.fillText(p.progress, x, y + 11);
+    const y = 148 + i * 45;
+    g.globalAlpha = p.out ? .4 : 1;
+    art(g, `f-${i}`, 16, y + 8, 42, 28);
+    g.textAlign = 'left'; g.fillStyle = p.color; g.font = 'bold 30px system-ui';
+    const name = `${label(p)}${p.human ? '' : ' (AI)'}${p.out ? ' out' : ''}`;
+    g.fillText(name, 70, y + 32, 310);
+    if (i === state.turn) g.fillRect(70, y + 38, Math.min(310, g.measureText(name).width), 3);
+    RES.forEach((res, k) => {
+      g.fillStyle = '#fff'; g.font = 'bold 30px system-ui'; g.fillText(p[res], col(k), y + 32);
+      g.fillStyle = '#8fd6a8'; g.font = '24px system-ui'; g.fillText(`+${state.income[i][k]}`, col(k) + 36, y + 32);
+    });
+    for (let n = 0; n <= state.top; n++) {
+      const x = left + n * step;
+      g.fillStyle = n === p.progress ? p.color : n < p.progress ? p.color + '55' : '#1c2647'; g.fillRect(x, y + 2, step - 4, 41);
+      if (n === p.progress) { g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 30px system-ui'; g.fillText(n, x + step / 2, y + 33); }
+    }
     g.globalAlpha = 1;
   });
   track.tex.needsUpdate = true;
 }
+// Writes text over as many lines as it needs and returns where the next line goes.
+function wrap(g, text, x, y, width, line) {
+  let row = '';
+  for (const word of String(text).split(' ')) {
+    const next = row ? `${row} ${word}` : word;
+    if (row && g.measureText(next).width > width) { g.fillText(row, x, y); y += line; row = word; } else row = next;
+  }
+  g.fillText(row, x, y);
+  return y + line;
+}
+function drawHeadsetNews() {
+  clear(news);
+  const g = news.g, who = incomeSeat();
+  g.fillStyle = '#9aa6c8'; g.font = 'bold 32px system-ui'; g.fillText("What's happening", 16, 40);
+  g.fillStyle = '#e8ecf8'; g.font = '28px system-ui';
+  let y = 82;
+  for (const entry of state.log) { if (y > 405) break; y = wrap(g, entry, 16, y, 960, 34); }
+  if (who !== undefined) {
+    g.fillStyle = '#9aa6c8'; g.font = 'bold 32px system-ui'; g.fillText(`Where ${label(state.players[who])}'s income comes from`, 1048, 40);
+    y = 82;
+    for (const d of incomeData(who)) {
+      g.fillStyle = '#fff'; g.font = 'bold 28px system-ui'; g.fillText(`+${d.n}`, 1048, y); art(g, `i-${d.res}`, 1098, y - 25, 32);
+      g.font = '28px system-ui'; y = wrap(g, `from ${d.from}`, 1140, y, 890, 32);
+      g.fillStyle = '#9aa6c8'; g.font = '23px system-ui'; y = wrap(g, d.more, 1048, y, 980, 28) + 8;
+    }
+  }
+  news.tex.needsUpdate = true;
+}
+function drawHeadset() { drawHeadsetTrack(); drawHeadsetNews(); }
 
-// ---- in-headset panel, drawn from the same model
-const panel = canvasPlane(1024, 1024, 1.1, 1.1);
-panel.mesh.position.set(1.5, 1.35, -1.1); panel.mesh.rotation.y = -.75; panel.mesh.visible = false; scene.add(panel.mesh);
-let hits = [];
+// ---- in-headset panel: your moves beside the board, or the splash screen in front of you
+const panel = canvasPlane(1024, 1280, 1, 1.25);
+panel.mesh.visible = false; scene.add(panel.mesh);
+let hits = [], howTo = false;
 function drawPanel(m) {
-  const g = panel.g; hits = [];
-  g.fillStyle = '#141b33'; g.fillRect(0, 0, 1024, 1024);
-  g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = '34px system-ui';
-  let y = 46;
-  for (const l of m.lines) { g.fillText(l, 24, y, 976); y += 44; }
-  const cols = m.buttons.length > 9 ? 2 : 1, w = cols === 2 ? 484 : 976, h = Math.min(64, (1000 - y) / Math.ceil(m.buttons.length / cols) - 8);
-  m.buttons.forEach((b, n) => {
-    const x = 24 + (n % cols) * 492, by = y + Math.floor(n / cols) * (h + 8);
-    g.fillStyle = b.hl ? '#4f6bd8' : '#26325c'; g.fillRect(x, by, w, h);
-    g.fillStyle = b.on ? '#fff' : '#66709a'; g.font = `${Math.min(30, h * .6)}px system-ui`; g.fillText(b.text, x + 14, by + h * .68, w - 24);
-    if (b.on) hits.push({x, y:by, w, h, fn:b.fn});
-  });
+  const splash = !$('splash').hidden, g = panel.g; hits = [];
+  board.visible = !splash;
+  panel.mesh.position.set(splash ? 0 : 1.48, 1.3, splash ? -1.5 : -1.2); panel.mesh.rotation.y = splash ? 0 : -.6;
+  clear(panel, '#141b33');
+  g.fillStyle = '#fff'; g.font = 'bold 46px system-ui';
+  let y = wrap(g, 'Recursive: The Takeover', 32, 66, 960, 54) + 4;
+  const text = (line, size = 30, colour = '#e8ecf8') => { g.fillStyle = colour; g.font = `${size}px system-ui`; y = wrap(g, line, 32, y, 960, size * 1.3); };
+  // Buttons flow left to right, as they do on the page.
+  const buttons = list => {
+    let x = 32;
+    g.font = '30px system-ui';
+    for (const b of list) {
+      const w = Math.min(960, g.measureText(b.text).width + 44);
+      if (x + w > 992) { x = 32; y += 76; }
+      g.fillStyle = b.hl ? '#4f6bd8' : '#26325c'; g.beginPath(); g.roundRect(x, y - 24, w, 64, 10); g.fill();
+      g.fillStyle = b.on ? '#fff' : '#66709a'; g.fillText(b.text, x + 22, y + 18, w - 40);
+      if (b.on) hits.push({x, y:y - 24, w, h:64, fn:b.fn});
+      x += w + 12;
+    }
+    if (list.length) y += 92;
+  };
+  const toggle = {text:howTo ? 'Hide how to play' : 'How to play', on:true, fn:() => { howTo = !howTo; drawPanel(m); }};
+  if (howTo && splash) {
+    buttons([toggle]);
+    for (const p of document.querySelectorAll('details p')) { text(p.innerText || p.textContent, 22); y += 6; }
+  } else if (splash) {
+    // Whatever the web splash screen offers, the headset offers too.
+    let row = [];
+    for (const e of $('menu').children) {
+      if (e.tagName === 'BUTTON') row.push({text:e.textContent, on:!e.disabled, hl:e.className === 'on', fn:() => e.click()});
+      else { buttons(row); row = []; text(e.textContent); y += 24; }
+    }
+    buttons(row);
+    text(`Game ${location.hash.slice(1)}. ${state.people === 1 ? 'Only you are here.' : `${state.people} browsers are here.`}`, 26, '#9aa6c8');
+    y += 24; buttons([toggle]);
+  } else {
+    for (const line of m.lines) text(line);
+    y += 24;
+    buttons(m.buttons.filter(b => !b.menu));
+    buttons([{text:'Options', on:true, fn:() => $('options').click()}]);
+  }
   panel.tex.needsUpdate = true;
 }
 
@@ -321,13 +386,11 @@ function render() {
   $('status').replaceChildren(...(state.lobby ? [] : m.lines.map(l => el('div', l))));
   $('buttons').replaceChildren(...(state.lobby ? [] : m.buttons.filter(b => !b.menu).map(asButton)));
   $('log').replaceChildren();
-  track.mesh.visible = !state.lobby;
   if (state.lobby) { $('map').replaceChildren(); $('track').replaceChildren(); $('income').replaceChildren(); }
   else {
-    drawMap();
+    drawHeadsetMap(drawMap());
     drawFlatTrack();
-    drawBoard();
-    drawTrack();
+    drawHeadset();
     $('log').append(...state.log.map(l => el('div', l)));
   }
   drawSplash(m);
@@ -343,17 +406,23 @@ function drawInvite() {
 
 // ---- input
 const ray = new THREE.Raycaster();
+// Where a pointer lands on the map picture, in the SVG's own units.
+function regionAt(uv) {
+  const x = uv.x * 1240, y = (1 - uv.y) * 765;
+  return state.regions.find(r => Math.abs(x - (r.x * 12.4 - 36)) <= 52 && Math.abs(y - (r.y * 10 - 34)) <= 32)?.id;
+}
 function hitTest() {
-  const found = ray.intersectObjects([panel.mesh, ...Object.values(tiles).map(t => t.hex)].filter(o => o.visible))[0];
+  scene.updateMatrixWorld();
+  const found = ray.intersectObjects(board.visible ? [panel.mesh, map.mesh] : [panel.mesh])[0];
   if (!found) return;
   if (found.object === panel.mesh) {
-    const x = found.uv.x * 1024, y = (1 - found.uv.y) * 1024;
+    const x = found.uv.x * panel.w, y = (1 - found.uv.y) * panel.h;
     hits.find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h)?.fn();
-  } else pickRegion(found.object.userData.region);
+  } else pickRegion(regionAt(found.uv));
 }
 for (let i = 0; i < 2; i++) {
   const c = renderer.xr.getController(i);
-  c.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -2)])));
+  c.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -2.5)])));
   c.addEventListener('select', () => {
     ray.setFromXRController(c); hitTest();
   });
