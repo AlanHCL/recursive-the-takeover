@@ -98,6 +98,19 @@ function icon(res, attrs = {}) {
   e.append(svg('title', {}, res), svg('use', {href:`#i-${res}`}));
   return e;
 }
+// A country's flag (drawn in index.html; flag emoji do not show on Windows).
+function flag(i, attrs = {}) {
+  const e = svg('svg', {class:'flag', role:'img', 'aria-label':state.players[i].country, ...attrs});
+  e.append(svg('title', {}, state.players[i].country), svg('use', {href:`#f-${i}`}));
+  return e;
+}
+// Who the region is loyal to, and how strongly.
+function loyalty(r) {
+  const g = svg('g', {});
+  if (r.owner === null) g.append(svg('text', {y:23}, `loyalty ${r.stability}`));
+  else g.append(flag(r.owner, {x:-18, y:11, width:24, height:16}), svg('text', {x:15, y:24, class:'score'}, r.stability));
+  return g;
+}
 // "+2" and an icon, centred on a tile. A home shows all three.
 function adds(r) {
   const g = svg('g', {}), list = isHome(r) ? RES : [ADDS[r.kind][1]];
@@ -117,10 +130,11 @@ function drawMap() {
       svg('rect', {x:-52, y:-32, width:104, height:64, rx:9, fill:r.owner === null ? '#101833' : color, 'fill-opacity':r.owner === null ? .92 : 1, stroke:color, 'stroke-width':2}),
       svg('text', {y:-15, class:'name'}, r.name),
       adds(r),
-      svg('text', {y:23}, `loyalty ${r.stability}`));
+      loyalty(r));
     if (r.owner !== null) tile.classList.add('owned');
     r.dep.map((v, i) => [v, i]).filter(([v]) => v).forEach(([v, i], n) => tile.append(
-      svg('circle', {cx:44 - n * 22, cy:32, r:11, fill:state.players[i].color, stroke:'#fff', 'stroke-width':2}), svg('text', {x:44 - n * 22, y:37, class:'dep'}, v)));
+      svg('rect', {x:29 - n * 33, y:24, width:32, height:16, rx:3, fill:'#fff', stroke:state.players[i].color, 'stroke-width':2}),
+      flag(i, {x:31 - n * 33, y:27, width:15, height:10}), svg('text', {x:53 - n * 33, y:37, class:'dep'}, v)));
     tile.addEventListener('click', () => pickRegion(r.id));
     return tile;
   });
@@ -152,7 +166,7 @@ function drawFlatTrack() {
   $('track').replaceChildren(el('div', 'Held now (and gained each turn) · Breakthrough track (price: compute + talent)', {className:'caption'}), head,
     ...state.players.map((p, i) => {
       const lane = el('div', '', {className:`lane${i === state.turn ? ' now' : ''}${p.out ? ' out' : ''}`});
-      const name = el('b', `${label(p)}${p.human ? '' : ' (AI)'}${p.out ? ' out' : ''}`); name.style.color = p.color;
+      const name = el('b', `${label(p)}${p.human ? '' : ' (AI)'}${p.out ? ' out' : ''}`); name.style.color = p.color; name.prepend(flag(i));
       lane.append(name, ...RES.map((r, k) => {
         const num = el('span', String(p[r]), {className:'num'});
         num.append(el('small', ` +${state.income[i][k]}`));
