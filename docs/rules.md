@@ -1,137 +1,186 @@
-# Recursive: The Takeover, first draft rules
+# Recursive: The Takeover, rules
 
 Jan 1, 2027
 
-## Premise and goal
+Six countries race to a self-improving AI. This is the rule book for the board game, and the web and headset versions follow it.
 
-Recursive: The Takeover is an in-person strategy board game in the spirit of Risk, where countries race to a self-improving AI. A computer version for web or WebXR would follow the same rules. A game should ideally last about an hour.
+## Goal
 
-- Each player is a country. A company taking over a country is parked for now.
-- The race is won by reaching the self-improvement breakthrough and surviving the rivals’ last attempt to contain it.
-- Items marked *(proposed)* are suggestions that still need a decision.
+Be the first to step 10 on the breakthrough track and survive the containment vote. You also win if you are the only country left.
 
-## Map and setup
+There is no round limit.
 
-The board is a world map divided into resource areas.
+## Players
 
-A game always has six seats, and AI players fill any seat without a human, and AI seats are openly labelled. That leaves the leader five rivals during containment.
+There are always six countries. Any country without a person is played by the AI rule book, and is openly labelled as AI.
 
-*(Proposed)* AI players bluff and sometimes bail, so humans cannot count on their help.
+| Country | Home region |
+| --- | --- |
+| America | US West |
+| Europe | West Europe |
+| China | China |
+| India | India |
+| Gulf States | Gulf |
+| Brazil | Brazil |
 
-- *(Proposed)* 20–30 regions, each mainly supplying one thing: chip fabs, energy, talent or markets.
-- *(Proposed)* Resources are compute, money and talent.
-- *(Proposed)* Each region has a **stability** score and a **dependence** meter for each player active there.
-- *(Proposed)* Each player takes a home country.
-- *(Proposed)* Public tracks show global tension and each player’s self-improvement progress.
+## Setup
 
-Everything in the board game can be done by a person, with no app or computer.
+- Each country holds its home region. The other 17 regions are neutral.
+- Each country starts with 1 money, 1 chip and 1 talent, and stands at step 0.
+- Tension starts at 0.
 
-*(Proposed)* The box holds the map board, region and dependence tokens, resource counters, event cards, a commit card and a bail card for each seat, one six-sided die and the AI player rule book.
+## The map
 
-## Turn structure
+Regions are neighbours if they share land or a sea route. Sea routes are the dotted lines.
 
-Each turn has three phases.
+| Region gives | Each turn | Regions |
+| --- | --- | --- |
+| Talent | +1 talent | Canada, US West, Andes, Britain, East Europe, Central Asia, India, Southeast Asia, Australia |
+| Market | +1 money | US East, Mexico, Brazil, West Europe, West Africa, China |
+| Energy | +1 chip | Nordics, North Africa, Southern Africa, Gulf, Russia |
+| Chips | +2 chips | Korea, Japan, Taiwan |
 
-1. **Income:** collect compute, money and talent from what you control.
-2. **Action:** invest, build, lobby, research, spy or attack. *(Proposed: three actions per turn.)* Spying costs 2 money and takes either up to 2 chips (compute) or up to 2 talent from one rival; the spy chooses which.
-3. **Event:** draw a breakthrough, scandal, embargo or similar shock that changes the board.
+Your own home gives 1 money, 1 chip and 1 talent instead.
 
-## Building
+## Resources
 
-A player can spend an action and 5 money to put a University (+1 talent each turn), a Fab (+1 chips, that is compute, each turn) or a Market (+1 money each turn) in a region they hold. A region holds one building. It stays with the region, so whoever takes it gets it.
+- **Money** pays for most actions and for buildings.
+- **Chips** (compute) and **talent** pay for research.
 
-## Taking regions and countries
+There is no base income. You get only what your regions, buildings and track position give.
 
-Regions are mostly won by influence, not dice combat.
+## Your turn
 
-- Players spend money and compute to raise dependence, for example by building data centres or offering cheap AI services.
-- When a company’s dependence in a region passes its stability, the region flips to that player.
+1. Collect your income.
+2. Take up to three actions. You may end your turn early.
 
-*(Proposed)* Investing costs 1 money and 1 compute. There is no base income: each turn a player gets only what their regions give. A home gives 1 money, 1 compute and 1 talent, and a chip region gives 2 compute. Neutral regions have no loyalty, so one invest takes them.
+Countries take turns in the order in the table above. After all six, the round ends.
 
-A rival that takes over a region takes that territory from you. You are eliminated only when you have no territories left.
+## Actions
 
-A player protects a region they hold with one action, in either of two ways. Raise loyalty: pay 1 money to add 1, up to 8; it is lost if the region is taken. Remove rivals: pay 1 money for each rival point removed, strongest rival first, as many as can be paid for.
+| Action | Cost | Effect |
+| --- | --- | --- |
+| Invest | 1 money, 1 chip | Put 2 points in a neighbouring region you do not hold |
+| Protect: raise loyalty | 1 money | Add 1 loyalty to a region you hold, up to 8 |
+| Protect: remove rivals | 1 money a point | Remove rival points from a region you hold |
+| Build a University | 5 money | +1 talent a turn |
+| Build a Fab | 5 money | +1 chip a turn |
+| Build a Market | 5 money | +1 money a turn |
+| Research | Chips and talent, see the track | Move up one step, at most twice a turn |
+| Spy: steal chips | 2 money | Take up to 2 chips from a rival |
+| Spy: steal talent | 2 money | Take up to 2 talent from a rival |
+| Sabotage | 3 money, 1 talent | A rival moves back a step, and tension rises by 1 |
+| Raise tension | 1 money | Tension rises by 1. Not during a war |
+| Attack | 2 money, 1 talent | War only: take a neighbouring region at once |
 
-## Tension and war
+## Taking regions
 
-War is possible but rare, and players can deliberately push the world towards it.
+A neutral region has no loyalty, so one invest takes it. A region you hold has loyalty 4, and your home has loyalty 5, plus any you have raised.
 
-- *(Proposed)* Embargoes, sabotage and rapid takeovers raise a global tension track.
-- *(Proposed)* If the track reaches 10, the next round is a war. Attacking (2 money, 1 talent) takes a neighbouring region at once, and income is halved and rounded down. The war ends after one full round in which no country is taken by attack, and the track then drops to 6.
-- *(Proposed)* Some positions profit from war, such as a company selling defence AI.
+You take a region when your points in it go above its loyalty. All points and raised loyalty there are then cleared.
 
-*(Proposed)* Raising tension adds 1 point, war starts at 10, and the track falls by 1 after each round without a war.
+When removing rival points, take them from the strongest rival first. If you cannot pay for all of them, remove as many as you can.
 
-## Technology and copying
+A country with no regions is out of the game.
 
-Rivals can copy any technology except the final breakthrough, so no one gets far ahead.
+## Buildings
 
-- A new technology reaches the other players a few turns later. *(Proposed: 2–3 turns.)*
-- *(Proposed)* Copying costs less than inventing.
-- *(Proposed)* Spending on security lengthens the delay, and spending on espionage shortens it.
+A region holds one building. It stays with the region, so whoever takes the region gets it.
 
-## Breakthrough track and game length
+## The breakthrough track
 
-The breakthrough is step 10 on a public track, aiming for a game of about an hour. *(All details below are proposed and need playtesting.)*
+The price of a step is paid in chips and in talent, the same number of each.
 
-- A research action moves a player up one step. It costs compute and talent, each: 1 for steps 1 and 2, then 1 more every second step, up to 5 for steps 9 and 10.
-- Being high on the track pays extra money each turn: +1 at steps 5 and 6, +2 at 7 and 8, +3 at 9 and 10.
-- A player can research at most twice a turn, so progress has a speed limit.
-- A player three or more steps behind the leader gets one free step each round, through copying.
-- Sabotage knocks a rival back one step.
-- Step 10 cannot be copied. Reaching it starts the containment attempt.
-- There is no round limit: the game runs until someone wins by breakthrough, or only one player is left.
+| Steps | Price of each step | Extra money a turn while there |
+| --- | --- | --- |
+| 1 to 2 | 1 chip, 1 talent | 0 |
+| 3 to 4 | 2 chips, 2 talent | 0 |
+| 5 to 6 | 3 chips, 3 talent | +1 |
+| 7 to 8 | 4 chips, 4 talent | +2 |
+| 9 to 10 | 5 chips, 5 talent | +3 |
 
+## End of the round
 
-## Breakthrough and containment
+Do these in order.
 
-Reaching self-improvement starts a runaway loop that wipes the board in one or two strikes unless the others contain it. Progress towards it is public, and it cannot be copied.
+1. **Copying:** every country three or more steps behind the leader moves up one step.
+2. **Tension:** in peacetime it falls by 1, unless it has reached 10. In a war, see below.
+3. **Event:** one of the five events below, each equally likely. With a die, roll again on a 6.
+4. **War check:** if tension is 10, a war starts.
 
-The win is not instant. The other players get one last chance to contain the leader:
+| Roll | Event | Effect |
+| --- | --- | --- |
+| 1 | Breakthrough | The country furthest behind moves up one step |
+| 2 | Chip embargo | Everyone loses 1 chip, and tension rises by 2 |
+| 3 | Scandal | The leader on the track loses 2 money |
+| 4 | Boom | Everyone gains 1 money |
+| 5 | Summit | Tension falls by 2 |
 
-1. Players negotiate openly, across the table or on something like WhatsApp. No promise is binding.
-2. Each rival secretly chooses to **commit** resources or **bail**.
+Tension never goes above 10 or below 0. Once it reaches 10 in peacetime, an event cannot stop the war.
+
+## War
+
+- All income is halved, rounded down, so 1 becomes 0.
+- Attack takes a neighbouring region at once, even a home. Invest still works as usual.
+- Events do not change tension.
+- The war ends at the end of a round in which no region was taken by attack. Tension drops to 6, before that round's event.
+
+## Containment
+
+When a country reaches step 10, the others get one last chance to stop it.
+
+1. Players negotiate openly. No promise is binding.
+2. Each rival secretly chooses to **commit** or **bail**.
 3. All choices are revealed at once.
 
 | Rivals who bail | Result |
 | --- | --- |
-| None | The leader is contained |
-| One | The leader is contained, and the bailer keeps their resources and is likely to win |
-| Two or more | Containment fails and the leader wins |
+| None, or one | The leader is contained |
+| Two or more | The leader wins |
 
-*(Proposed)* Each rival who commits pays the same fixed share, and containment needs one share fewer than the number of rivals. Two bailers therefore leave it short. A rival who cannot pay the share counts as bailing.
+If only one rival is left, that rival must commit to contain the leader.
 
-Containment should be very hard to pull off. The temptation to be the one who bails is what makes it so.
+Each rival who commits pays a quarter of each resource, rounded up. A bailer pays nothing. A rival with no resources counts as bailing.
 
-After a successful containment, the leader is eliminated from the game, their regions become neutral and play continues. Players in third or fourth place can still come back and win.
+A contained leader is eliminated. Their regions become neutral, their points are removed, and play continues.
 
 ## AI player rule book
 
-AI players follow a fixed procedure with a six-sided die, so anyone at the table can run them. *(All details below are proposed.)*
+For each AI action, take the first rule that applies.
 
-For each action, take the first rule that applies:
-
-1. **Defend:** if a rival can flip its home country next turn, protect it, paying for as many points as it can.
-2. **Stop the leader:** if a rival is one step from the breakthrough, sabotage that rival.
-3. **Expand:** while it holds fewer than 4 regions, invest in the region closest to flipping.
+1. **Defend:** if a rival could take its home with one invest, remove rival points there.
+2. **Stop the leader:** if a rival is at step 9, sabotage that rival.
+3. **Expand:** while it holds fewer than 4 regions, invest in the region closest to flipping, preferring talent on a tie.
 4. **Research:** if it can afford to, and has not already done so twice this turn.
-- **Build:** otherwise, if it has 5 money and room, build a Market if its money income is its lowest, otherwise a University if its talent income is lower than its chips income, else a Fab. Build at home if there is room.
-5. **Take:** if it can flip a region now, invest there. Pick chip regions and rivals’ regions first.
-6. **Attack:** during a war, seize a neighbouring region.
-7. **Otherwise, roll the die** using the table below.
+5. **Build:** if it can afford to and has room, build a Market if its money income is the lowest, otherwise a University if its talent income is lower than its chip income, otherwise a Fab. Build at home if there is room.
+6. **Take:** if it can flip a region now, invest there. Prefer chip regions and rivals' regions.
+7. **Attack:** during a war, seize a neighbouring region.
+8. **Otherwise, roll the die.** If it cannot afford the result, the action is lost.
 
 | Roll | Action |
 | --- | --- |
-| 1–4 | Invest in the region closest to flipping |
+| 1 to 4 | Invest in the region closest to flipping |
 | 5 | Spy on the most advanced rival, stealing whichever of chips or talent it has more of |
-| 6 | Push global tension up |
+| 6 | Raise tension |
 
-If two targets tie, roll to choose between them.
+If two targets tie, roll to choose between them. AI countries never raise loyalty.
 
-**Containment:** each AI rival rolls once, after the humans have locked in their choices. On 1–4 it commits, and on 5 or 6 it bails. With five AI rivals, containment then succeeds about 46% of the time.
+**Containment:** each AI rival rolls once, after the people have chosen. On 1 to 4 it commits, and on 5 or 6 it bails.
+
+## In the box
+
+*(Proposed)* Map board, region and point tokens, loyalty and building tokens, resource counters, a track marker for each country, a tension marker, a commit card and a bail card for each country, one six-sided die and this rule book.
 
 ## Open questions
 
-- [ ] How big is the fixed share each committing rival pays for containment?
-- [ ] With no round limit, does a game still finish in about an hour?
+These come from 5,000 simulated games between AI players only, so people may play differently.
+
+- Games are long: a typical one takes about 26 rounds, well over the hour we want.
+- War is meant to be rare, but it happens in about 9 games in 10.
+- The countries are uneven: Brazil wins about a third of games and Europe about one in ten.
+
+## Ideas not in the game yet
+
+- Companies that can take over a country.
+- Copying technologies with a delay, affected by security and espionage.
+- Countries that profit from war.
