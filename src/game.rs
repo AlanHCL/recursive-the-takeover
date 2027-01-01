@@ -83,7 +83,7 @@ const LOYALTY_MAX: i32 = 8;
 const CHIP_COMPUTE: i32 = 2;
 /// Money for a building, and how many buildings of any kind a region can hold.
 const BUILD_COST: i32 = 5;
-const BUILD_MAX: i32 = 2;
+const BUILD_MAX: i32 = 1;
 
 impl Game {
     pub fn new(humans: [bool; 6], seed: u64) -> Game {
@@ -555,22 +555,18 @@ mod tests {
     }
 
     #[test]
-    fn buildings_add_income_and_a_region_holds_two() {
-        let mut g = Game::new([true; 6], 1);
-        g.players[0].money = 15;
-        let (_, chips, talent) = g.income(0);
-        let home = || Target::Region("usw".into());
-        assert!(g.act(Action::University, home()));
-        assert!(g.act(Action::Fab, home()));
-        assert_eq!(g.income(0), (1, chips + 1, talent + 1));
-        assert_eq!(g.players[0].money, 5);
-        assert!(!g.act(Action::Fab, home()), "the region is full");
-        assert!(!g.act(Action::Market, home()), "any building fills a place");
-        g.players[0].money = 5;
-        let money = g.income(0).0;
-        assert!(g.act(Action::Market, Target::Region("can".into())) || g.regions[g.idx("can")].owner != Some(0));
-        assert!(g.income(0).0 >= money);
-        assert!(!g.act(Action::University, Target::Region("chn".into())), "not yours");
+    fn a_region_holds_one_building_which_adds_income() {
+        for (build, gain) in [(Action::Market, (1, 0, 0)), (Action::Fab, (0, 1, 0)), (Action::University, (0, 0, 1))] {
+            let mut g = Game::new([true; 6], 1);
+            g.players[0].money = 10;
+            let (m, c, t) = g.income(0);
+            let home = || Target::Region("usw".into());
+            assert!(g.act(build, home()));
+            assert_eq!(g.income(0), (m + gain.0, c + gain.1, t + gain.2));
+            assert_eq!(g.players[0].money, 5);
+            for other in [Action::Market, Action::Fab, Action::University] { assert!(!g.act(other, home()), "the region is full"); }
+            assert!(!g.act(build, Target::Region("chn".into())), "not yours");
+        }
     }
 
     #[test]

@@ -38,7 +38,7 @@ Each turn has three phases.
 
 ## Building
 
-A player can spend an action and 5 money to put a University (+1 talent each turn), a Fab (+1 chips, that is compute, each turn) or a Market (+1 money each turn) in a region they hold. A region holds at most two buildings. They stay with the region, so whoever takes it gets them.
+A player can spend an action and 5 money to put a University (+1 talent each turn), a Fab (+1 chips, that is compute, each turn) or a Market (+1 money each turn) in a region they hold. A region holds one building. It stays with the region, so whoever takes it gets it.
 
 ## Taking regions and countries
 

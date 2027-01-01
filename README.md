@@ -38,7 +38,7 @@ restart or redeploy, including when a free instance sleeps. An empty game expire
 ## Tuning (against AI-only games)
 
 - The company takeover of a home country is parked for now. Investing costs 1 money and 1 compute.
-- A University (+1 talent), Fab (+1 compute) or Market (+1 money) costs 5 money; a region holds 2.
+- A University (+1 talent), Fab (+1 compute) or Market (+1 money) costs 5 money; a region holds one building.
 - Research costs compute and talent, each: 1 for steps 1-2, then 1 more every second step (5 for steps 9-10).
 - Money bonus each turn: +1 at steps 5-6, +2 at 7-8, +3 at 9-10.
 - Protect: raise your region's loyalty (1 money a point, up to 8) or remove rival points.
