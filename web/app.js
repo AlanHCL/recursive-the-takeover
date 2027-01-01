@@ -107,8 +107,8 @@ function flag(i, attrs = {}) {
 // Who the region is loyal to, and how strongly.
 function loyalty(r) {
   const g = svg('g', {});
-  if (r.owner === null) g.append(svg('text', {y:23}, `loyalty ${r.stability}`));
-  else g.append(flag(r.owner, {x:-18, y:11, width:24, height:16}), svg('text', {x:15, y:24, class:'score'}, r.stability));
+  // Nobody holds a neutral region, so it is loyal to nobody.
+  if (r.owner !== null) g.append(flag(r.owner, {x:-18, y:11, width:24, height:16}), svg('text', {x:15, y:24, class:'score'}, r.stability));
   return g;
 }
 // "+2" and an icon, centred on a tile. A home shows all three.
@@ -126,7 +126,7 @@ function drawMap() {
   const tiles = state.regions.map(r => {
     const [x, y] = at(r), color = r.owner === null ? '#8a93a8' : state.players[r.owner].color;
     const tile = svg('g', {transform:`translate(${x} ${y})`, class:targets.has(r.id) ? 'tile target' : 'tile', 'data-region':r.id});
-    tile.append(svg('title', {}, `${r.name}: ${GIVES[r.kind]}. Loyalty ${r.stability}: your points here must go above it to take the region.`),
+    tile.append(svg('title', {}, `${r.name}: ${GIVES[r.kind]}. ` + (r.owner === null ? 'Neutral: one invest takes it.' : `Loyalty ${r.stability}: your points here must go above it to take the region.`)),
       svg('rect', {x:-52, y:-32, width:104, height:64, rx:9, fill:r.owner === null ? '#101833' : color, 'fill-opacity':r.owner === null ? .92 : 1, stroke:color, 'stroke-width':2}),
       svg('text', {y:-15, class:'name'}, r.name),
       adds(r),

@@ -43,7 +43,7 @@ Regions are mostly won by influence, not dice combat.
 - Players spend money and compute to raise dependence, for example by building data centres or offering cheap AI services.
 - When a company’s dependence in a region passes its stability, the region flips to that player.
 
-*(Proposed)* Investing costs 1 money and 1 compute. There is no base income: each turn a player gets only what their regions give. A home gives 1 money, 1 compute and 1 talent, and a chip region gives 2 compute. Neutral regions have loyalty 1, so one invest takes them.
+*(Proposed)* Investing costs 1 money and 1 compute. There is no base income: each turn a player gets only what their regions give. A home gives 1 money, 1 compute and 1 talent, and a chip region gives 2 compute. Neutral regions have no loyalty, so one invest takes them.
 
 A rival that takes over a region takes that territory from you. You are eliminated only when you have no territories left.
 
