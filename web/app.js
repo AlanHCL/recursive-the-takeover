@@ -41,8 +41,8 @@ function model() {
   const p = s.players[s.turn];
   // Anyone without a seat can take one over from the AI.
   if (!s.mine.length && s.phase === 'action') {
-    lines.push('You are watching. Take a seat to play:');
-    s.players.forEach((q, i) => { if (!s.taken[i] && !q.out) btn(`Play ${q.country}`, () => send({type:'claim', seat:i})); });
+    lines.push('You are watching. Use Options to take a seat.');
+    s.players.forEach((q, i) => { if (!s.taken[i] && !q.out) { btn(`Play ${q.country}`, () => { menuOpen = false; send({type:'claim', seat:i}); }); buttons.at(-1).menu = true; } });
   }
   lines.push(`Round ${s.round}   Tension ${s.tension}/10${s.war ? '   WAR' : ''}`);
   if (s.war) lines.push('WAR: income is halved (rounded down), and Attack (2 money, 1 talent) seizes a neighbouring region outright. It ends after a full round with no region taken by attack.');
@@ -293,21 +293,44 @@ function drawPanel(m) {
 
 // ---- side panel
 function el(tag, text, attrs = {}) { const e = document.createElement(tag); e.textContent = text; Object.assign(e, attrs); return e; }
+// The splash screen holds everything about the game itself; the side panel only the player's moves.
+let menuOpen = false, greeted = false, ending = false;
+$('options').onclick = () => { menuOpen = true; ending = false; render(); };
+const asButton = b => el('button', b.text, {onclick:b.fn, disabled:!b.on, className:b.hl ? 'on' : ''});
+function drawSplash(m) {
+  const lobby = state.lobby;
+  $('splash').hidden = !(lobby || menuOpen);
+  $('options').hidden = lobby;
+  if (lobby) { $('menu').replaceChildren(...m.lines.map(l => el('p', l)), ...m.buttons.map(asButton)); return; }
+  const items = [el('p', `A game is under way (round ${state.round}).`),
+    el('button', 'Back to the game', {className:'on', onclick:() => { menuOpen = false; render(); }})];
+  const seats = m.buttons.filter(b => b.menu);
+  if (seats.length) items.push(el('p', 'Take over a seat from the AI:'), ...seats.map(asButton));
+  for (const i of state.mine) items.push(el('button', `Hand ${state.players[i].country} to the AI`,
+    {disabled:state.phase !== 'action', onclick:() => send({type:'release', seat:i})}));
+  // Ending the game affects everyone in it, so it takes two presses.
+  if (state.mine.length || !state.players.some(p => p.human)) items.push(el('button', ending ? 'Press again to end it for everyone' : 'End this game',
+    {onclick:() => { if (ending) { menuOpen = false; send({type:'reset'}); } ending = !ending; render(); }}));
+  $('menu').replaceChildren(...items);
+}
 function render() {
+  if (state.lobby) { menuOpen = false; greeted = false; }
+  // Someone arriving at a game in progress without a seat sees the main screen first.
+  else if (!greeted) { greeted = true; if (!state.mine.length) menuOpen = true; }
   const m = model();
-  $('status').replaceChildren(...m.lines.map(l => el('div', l)));
-  $('buttons').replaceChildren(...m.buttons.map(b => el('button', b.text, {onclick:b.fn, disabled:!b.on, className:b.hl ? 'on' : ''})));
+  $('status').replaceChildren(...(state.lobby ? [] : m.lines.map(l => el('div', l))));
+  $('buttons').replaceChildren(...(state.lobby ? [] : m.buttons.filter(b => !b.menu).map(asButton)));
   $('log').replaceChildren();
   track.mesh.visible = !state.lobby;
   if (state.lobby) { $('map').replaceChildren(); $('track').replaceChildren(); $('income').replaceChildren(); }
-  if (!state.lobby) {
+  else {
     drawMap();
     drawFlatTrack();
     drawBoard();
     drawTrack();
     $('log').append(...state.log.map(l => el('div', l)));
-    if (state.mine.length === 0 && !state.players.some(p => p.human)) $('buttons').append(el('button', 'Back to lobby', {onclick:() => send({type:'reset'})}));
   }
+  drawSplash(m);
   drawInvite();
   drawPanel(m);
 }
