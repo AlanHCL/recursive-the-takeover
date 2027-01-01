@@ -568,6 +568,8 @@ function actionRow(b, x, y, w, h) {
   g.globalAlpha = 1;
   if (b.on) press(x, y, w, h, b.fn);
 }
+// Ends the headset session from inside it; the page is still there underneath.
+const leaveXr = {text:'Leave XR', on:true, fn:() => renderer.xr.getSession()?.end()};
 function drawHowTo(y) {
   const g = panel.g, start = y;
   // Two columns, so that all of it fits on the panel.
@@ -587,6 +589,7 @@ function drawStart(m) {
   if (howTo) {
     write('How to play', 32, 70, 44, '#fff', 'left', 'bold');
     plain(toggle, 692, 28, 300);
+    plain(leaveXr, 492, 28, 184);
     return drawHowTo(136);
   }
   if (banner.complete) g.drawImage(banner, 0, 0, panel.w, panel.w / 3);
@@ -616,6 +619,7 @@ function drawStart(m) {
   plain(toggle, 32, y + 56, 474);
   plain({text:'Reset layout', on:true, fn:resetLayout}, 518, y + 56, 474);
   write('Hold the wooden frame to move this screen. Press − or + to change its size.', 512, y + 152, 22, '#9aa6c8', 'center', '', 960);
+  plain(leaveXr, 832, 24, 168, 50);
 }
 function drawMoves(m) {
   const g = panel.g, status = $('status');
@@ -628,6 +632,7 @@ function drawMoves(m) {
   write('T H E   T A K E O V E R', 30, 108, 18, '#c3d0ff');
   plain({text:'Options', on:true, fn:() => $('options').click()}, 832, 16, 172, 50);
   plain({text:'Reset layout', on:true, fn:resetLayout}, 832, 72, 172, 42);
+  plain(leaveXr, 644, 16, 172, 50);
   // Whose turn it is.
   const shown = state.phase === 'over' ? state.winner : state.phase === 'contain' ? state.contain.leader : state.turn;
   box(28, 140, 968, 88, '#1b2550');
@@ -939,7 +944,7 @@ async function offerHeadset() {
     session = await navigator.xr.requestSession(mode, {optionalFeatures:['local-floor']});
     session.addEventListener('end', () => { session = null; button.textContent = enter; scene.background = dark; panel.mesh.visible = false; });
     scene.background = session.environmentBlendMode === 'opaque' ? dark : null;
-    panel.mesh.visible = true; button.textContent = 'Leave the headset view';
+    panel.mesh.visible = true; button.textContent = 'Leave XR';
     renderer.xr.setReferenceSpaceType('local-floor');
     await renderer.xr.setSession(session);
   };
