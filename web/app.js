@@ -181,7 +181,7 @@ function eventCard() {
     ...(card.changes.length ? card.changes : [{seat:null, text:'Nothing else changed'}]).flatMap((c, n) => [
       ...(c.seat === null ? [] : [flag(c.seat, {x:12, y:98 + n * 19, width:18, height:12})]),
       ...(c.what === 'money' || c.what === 'compute' ? [svg('use', {href:`#i-${c.what}`, x:36, y:96 + n * 19, width:15, height:15, role:'img', 'aria-label':c.what})] : []),
-      svg('text', {x:c.what === 'money' || c.what === 'compute' ? 56 : 36, y:108 + n * 19, class:'card-change'}, c.text)]));
+      svg('text', {x:c.what === 'money' || c.what === 'compute' ? 56 : card.changes.some(d => d.seat !== null) ? 36 : 12, y:108 + n * 19, class:'card-change'}, c.text)]));
   // The free steps are a rule of every round, not part of the event, so they sit under their own heading.
   if (card.copied.length) {
     const y = 100 + cardRows(card) * 19;
@@ -680,6 +680,31 @@ function asButton(b) {
   for (const [res, n] of spends(b)) { const c = el('span', String(n), {className:'cost'}); c.append(icon(res)); e.append(c); }
   return e;
 }
+// On a small screen the page shows one section at a time.
+const small = matchMedia('(max-width:700px), (max-height:500px)');
+let xrButton = null, cardSeen = 0;
+function showTab(tab) {
+  document.body.dataset.tab = tab;
+  for (const b of $('tabs').children) b.className = b.dataset.tab === tab ? 'on' : '';
+  // The event card lies in the middle of a map wider than the screen.
+  if (tab === 'map') { const m = $('map'); if (shownCard()) m.scrollLeft = (m.scrollWidth - m.clientWidth) / 2; }
+  markCard();
+}
+// A dot on the Map tab says there is a new event card to see.
+function markCard() {
+  const card = state && !state.lobby ? shownCard() : null, map = $('tabs').querySelector('[data-tab=map]');
+  if (card && document.body.dataset.tab === 'map') cardSeen = card.round;
+  map.classList.toggle('new', !!card && card.round !== cardSeen);
+}
+for (const b of $('tabs').children) b.onclick = () => showTab(b.dataset.tab);
+showTab('actions');
+// The headset button floats in a corner, or on a small screen sits in the menu.
+function placeXr() {
+  if (!xrButton) return;
+  if (!small.matches) return document.body.append(xrButton);
+  if ($('splash').hidden) xrButton.remove(); else $('menu').append(xrButton);
+}
+small.addEventListener('change', () => { if (state) render(); else placeXr(); });
 function drawSplash(m) {
   const lobby = state.lobby;
   $('splash').hidden = !(lobby || menuOpen);
@@ -716,6 +741,9 @@ function render() {
     $('log').append(...state.log.map(l => el('div', l)));
   }
   drawSplash(m);
+  placeXr();
+  $('tabs').hidden = state.lobby;
+  markCard();
   drawInvite();
   drawPanel(m);
 }
@@ -830,7 +858,8 @@ async function offerHeadset() {
     renderer.xr.setReferenceSpaceType('local-floor');
     await renderer.xr.setSession(session);
   };
-  document.body.append(button);
+  xrButton = button;
+  placeXr();
 }
 offerHeadset();
 
