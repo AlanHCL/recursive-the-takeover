@@ -33,7 +33,7 @@ Everything in the board game can be done by a person, with no app or computer.
 Each turn has three phases.
 
 1. **Income:** collect compute, money and talent from what you control.
-2. **Action:** invest, build, lobby, research, spy or attack. *(Proposed: three actions per turn.)*
+2. **Action:** invest, build, lobby, research, spy or attack. *(Proposed: three actions per turn.)* Spying costs 2 money and takes either up to 2 chips (compute) or up to 2 talent from one rival; the spy chooses which.
 3. **Event:** draw a breakthrough, scandal, embargo or similar shock that changes the board.
 
 ## Taking regions and countries
@@ -121,7 +121,7 @@ For each action, take the first rule that applies:
 | Roll | Action |
 | --- | --- |
 | 1–4 | Invest in the region closest to flipping |
-| 5 | Spy on the most advanced rival |
+| 5 | Spy on the most advanced rival, stealing whichever of chips or talent it has more of |
 | 6 | Push global tension up |
 
 If two targets tie, roll to choose between them.

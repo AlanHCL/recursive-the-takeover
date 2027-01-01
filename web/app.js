@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { LAND } from './land.js';
 
-const NAMES = {invest:'Invest',research:'Research',resist:'Resist',spy:'Spy',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
+const NAMES = {invest:'Invest',research:'Research',resist:'Resist',stealchips:'Spy - Steal chips',stealtalent:'Spy - Steal talent',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
 const GIVES = {chips:'chips +2 compute',energy:'energy +1 compute',talent:'talent +1 talent',market:'market +1 money'};
 const SEATS = ['America','Europe','China','India','Gulf States','Brazil'];
 const $ = id => document.getElementById(id);

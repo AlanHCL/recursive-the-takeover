@@ -30,8 +30,8 @@ const SEATS: [(&str, &str, &str); 6] = [
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Action { Invest, Research, Resist, Spy, Sabotage, Push, Attack }
-pub const ACTIONS: [Action; 7] = [Action::Invest, Action::Research, Action::Resist, Action::Spy, Action::Sabotage, Action::Push, Action::Attack];
+pub enum Action { Invest, Research, Resist, StealChips, StealTalent, Sabotage, Push, Attack }
+pub const ACTIONS: [Action; 8] = [Action::Invest, Action::Research, Action::Resist, Action::StealChips, Action::StealTalent, Action::Sabotage, Action::Push, Action::Attack];
 
 /// A region id, a seat number, or nothing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -123,7 +123,7 @@ impl Game {
                 let dep = match t { Target::Region(id) => { let r = self.region(id); Self::top_rival(r, self.turn).map_or(1, |j| r.dep[j]) } _ => 1 };
                 (2 + dep, 0, 1)
             }
-            Action::Spy => (2, 0, 0),
+            Action::StealChips | Action::StealTalent => (2, 0, 0),
             Action::Sabotage => (3, 0, 1),
             Action::Push => (1, 0, 0),
             Action::Attack => (2, 0, 1),
@@ -140,7 +140,8 @@ impl Game {
             Action::Invest => ids(&|r| self.near(me, r) && r.owner != Some(me)),
             Action::Research => if self.researched < 2 && p.progress < TOP { vec![Target::None] } else { vec![] },
             Action::Resist => ids(&|r| r.owner == Some(me) && Self::top_rival(r, me).is_some()),
-            Action::Spy => rivals().filter(|&j| self.players[j].compute + self.players[j].talent > 0).map(Target::Seat).collect(),
+            Action::StealChips => rivals().filter(|&j| self.players[j].compute > 0).map(Target::Seat).collect(),
+            Action::StealTalent => rivals().filter(|&j| self.players[j].talent > 0).map(Target::Seat).collect(),
             Action::Sabotage => rivals().filter(|&j| self.players[j].progress > 0).map(Target::Seat).collect(),
             Action::Push => if self.war { vec![] } else { vec![Target::None] },
             Action::Attack => if self.war { ids(&|r| r.owner != Some(me) && self.near(me, r)) } else { vec![] },
@@ -188,15 +189,15 @@ impl Game {
                     self.say(format!("{who} pushes {} back in {}.", self.name(j), self.regions[r].name));
                 }
             }
-            (Action::Spy, Target::Seat(j)) => {
-                for _ in 0..2 {
-                    if self.players[j].compute >= self.players[j].talent && self.players[j].compute > 0 {
-                        self.players[j].compute -= 1; self.players[me].compute += 1;
-                    } else if self.players[j].talent > 0 {
-                        self.players[j].talent -= 1; self.players[me].talent += 1;
-                    }
-                }
-                self.say(format!("{who} spies on {}.", self.name(j)));
+            (Action::StealChips, Target::Seat(j)) => {
+                let n = self.players[j].compute.min(2);
+                self.players[j].compute -= n; self.players[me].compute += n;
+                self.say(format!("{who} spies on {}: steals {n} chips.", self.name(j)));
+            }
+            (Action::StealTalent, Target::Seat(j)) => {
+                let n = self.players[j].talent.min(2);
+                self.players[j].talent -= n; self.players[me].talent += n;
+                self.say(format!("{who} spies on {}: steals {n} talent.", self.name(j)));
             }
             (Action::Sabotage, Target::Seat(j)) => {
                 self.players[j].progress -= 1;
@@ -382,7 +383,14 @@ impl Game {
         }
         let (a, list) = match self.d6() {
             1..=4 => (Action::Invest, inv),
-            5 => (Action::Spy, self.targets(Action::Spy)),
+            // Spy on the most advanced rival, taking whichever it has more of.
+            5 => {
+                let rich = |j: usize| (self.players[j].progress, self.players[j].compute.max(self.players[j].talent));
+                let mark = self.targets(Action::StealChips).into_iter().chain(self.targets(Action::StealTalent))
+                    .filter_map(|t| match t { Target::Seat(j) => Some(j), _ => None }).max_by_key(|&j| rich(j));
+                let a = match mark { Some(j) if self.players[j].talent > self.players[j].compute => Action::StealTalent, _ => Action::StealChips };
+                (a, mark.map(Target::Seat).into_iter().collect())
+            }
             _ => (Action::Push, self.targets(Action::Push)),
         };
         if list.is_empty() {
@@ -393,7 +401,6 @@ impl Game {
         }
         let t = self.pick(list, |g, t| match (a, t) {
             (Action::Invest, Target::Region(id)) => { let r = g.region(id); r.dep[me] - r.stability }
-            (Action::Spy, Target::Seat(j)) => g.players[*j].progress,
             _ => 0,
         });
         self.act(a, t);
@@ -476,6 +483,20 @@ mod tests {
         for _ in 0..6 { g.end_turn(); }
         assert!(!g.war, "a quiet round ends it");
         assert!((4..=8).contains(&g.tension), "6, then that round's event");
+    }
+
+    #[test]
+    fn a_spy_steals_the_chosen_resource() {
+        let mut g = Game::new([true; 6], 1);
+        g.players[0].money = 4;
+        g.players[1].compute = 3;
+        g.players[1].talent = 1;
+        let had = g.players[0].talent;
+        assert!(g.act(Action::StealTalent, Target::Seat(1)));
+        assert_eq!((g.players[0].talent, g.players[1].talent, g.players[1].compute), (had + 1, 0, 3));
+        assert!(!g.act(Action::StealTalent, Target::Seat(1)), "nothing left to steal");
+        assert!(g.act(Action::StealChips, Target::Seat(1)));
+        assert_eq!(g.players[1].compute, 1);
     }
 
     #[test]
