@@ -62,6 +62,8 @@ pub struct Game {
     researched: u32,
     pub tension: i32,
     pub war: bool,
+    /// Whether an attack has taken a region this round: a war goes on while they do.
+    taken: bool,
     pub phase: Phase,
     pub log: Vec<String>,
     pub triggered: u32,
@@ -82,7 +84,7 @@ impl Game {
         let players = SEATS.iter().enumerate().map(|(i, &(country, home, color))| Player {
             country, home, color, human: humans[i], progress: 0, money: 1, compute: 1, talent: 1, out: false,
         }).collect();
-        let mut g = Game { regions, players, round: 1, turn: 0, actions: 3, researched: 0, tension: 0, war: false, phase: Phase::Action, log: vec![], triggered: 0, rng: StdRng::seed_from_u64(seed) };
+        let mut g = Game { regions, players, round: 1, turn: 0, actions: 3, researched: 0, tension: 0, war: false, taken: false, phase: Phase::Action, log: vec![], triggered: 0, rng: StdRng::seed_from_u64(seed) };
         for i in 0..6 { let r = g.idx(g.players[i].home); g.regions[r].owner = Some(i); }
         g.refresh();
         g.say("Round 1.");
@@ -124,7 +126,7 @@ impl Game {
             Action::Spy => (2, 0, 0),
             Action::Sabotage => (3, 0, 1),
             Action::Push => (1, 0, 0),
-            Action::Attack => (3, 3, 0),
+            Action::Attack => (2, 0, 1),
         }
     }
 
@@ -202,7 +204,7 @@ impl Game {
                 self.say(format!("{who} sabotages {}: step {}.", self.name(j), self.players[j].progress));
             }
             (Action::Push, _) => { self.tension += PUSH; self.say(format!("{who} raises global tension.")); }
-            (Action::Attack, Target::Region(id)) => { let r = self.idx(&id); self.take(r, me); }
+            (Action::Attack, Target::Region(id)) => { let r = self.idx(&id); self.take(r, me); self.taken = true; }
             _ => {}
         }
         self.tension = self.tension.min(10);
@@ -260,10 +262,13 @@ impl Game {
             }
         }
         // Tension that reached 10 during the round means war: it must not cool off first.
-        if self.war { self.war = false; self.tension = 4; self.say("The war ends."); }
+        if self.war {
+            // A war ends only after a full round with no region taken by attack.
+            if !self.taken { self.war = false; self.tension = 6; self.say("A round with no attacks: the war ends."); }
+        }
         else if self.tension < 10 { self.tension = (self.tension - COOLING).max(0); }
         // An event cannot call off a war that is already due.
-        let due = self.tension >= 10;
+        let due = self.war || self.tension >= 10;
         match self.rng.random_range(0..5) {
             0 => {
                 if let Some(&i) = alive.iter().min_by_key(|&&i| self.players[i].progress) { self.players[i].progress += 1; }
@@ -282,7 +287,8 @@ impl Game {
             _ => { self.tension = (self.tension - 2).max(0); self.say("Summit: tension -2."); }
         }
         self.tension = if due { 10 } else { self.tension.min(10) };
-        if self.tension >= 10 { self.war = true; self.say("WAR. Attacks are allowed and income is halved this round."); }
+        if self.tension >= 10 && !self.war { self.war = true; self.say("WAR. Attacks are allowed and income is halved until a round passes with no attack."); }
+        self.taken = false;
         self.round += 1;
         self.say(format!("Round {}.", self.round));
     }
@@ -455,6 +461,21 @@ mod tests {
             for _ in 0..6 { g.end_turn(); }
             assert!(g.war, "seed {seed}");
         }
+    }
+
+    #[test]
+    fn a_war_goes_on_until_a_round_with_nothing_taken() {
+        let mut g = Game::new([true; 6], 1);
+        g.tension = 10;
+        for _ in 0..6 { g.end_turn(); }
+        g.players[0].money = 2;
+        g.players[0].talent = 1;
+        assert!(g.act(Action::Attack, Target::Region("use".into())));
+        for _ in 0..6 { g.end_turn(); }
+        assert!(g.war, "something was taken, so it goes on");
+        for _ in 0..6 { g.end_turn(); }
+        assert!(!g.war, "a quiet round ends it");
+        assert!((4..=8).contains(&g.tension), "6, then that round's event");
     }
 
     #[test]

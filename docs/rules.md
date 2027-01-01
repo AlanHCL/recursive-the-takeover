@@ -57,7 +57,7 @@ A country can fight back with regulation or nationalisation, but it should be qu
 War is possible but rare, and players can deliberately push the world towards it.
 
 - *(Proposed)* Embargoes, sabotage and rapid takeovers raise a global tension track.
-- *(Proposed)* If the track reaches 10, the next round is a war. Attacking (3 money, 3 compute) takes a neighbouring region at once, income is halved and rounded down, and the track then drops to 4.
+- *(Proposed)* If the track reaches 10, the next round is a war. Attacking (2 money, 1 talent) takes a neighbouring region at once, and income is halved and rounded down. The war ends after one full round in which no country is taken by attack, and the track then drops to 6.
 - *(Proposed)* Some positions profit from war, such as a company selling defence AI.
 
 *(Proposed)* Raising tension adds 1 point, war starts at 10, and the track falls by 1 after each round without a war.
