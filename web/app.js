@@ -91,7 +91,21 @@ function pickRegion(id) {
   }
 }
 const isHome = r => r.owner !== null && state.players[r.owner].home === r.id;
-const ADDS = {chips:'+2 compute', energy:'+1 compute', talent:'+1 talent', market:'+1 money'};
+const ADDS = {chips:[2, 'compute'], energy:[1, 'compute'], talent:[1, 'talent'], market:[1, 'money']};
+// An inline icon for a resource, with its name for hover and screen readers.
+function icon(res, attrs = {}) {
+  const e = svg('svg', {class:'icon', role:'img', 'aria-label':res, ...attrs});
+  e.append(svg('title', {}, res), svg('use', {href:`#i-${res}`}));
+  return e;
+}
+// "+2" and an icon, centred on a tile. A home shows all three.
+function adds(r) {
+  const g = svg('g', {}), list = isHome(r) ? RES : [ADDS[r.kind][1]];
+  const width = 24 + list.length * 20;
+  g.append(svg('text', {x:-width / 2 + 11, y:7, class:'adds'}, `+${isHome(r) ? 1 : ADDS[r.kind][0]}`),
+    ...list.map((res, k) => icon(res, {x:-width / 2 + 24 + k * 20, y:-8, width:19, height:19})));
+  return g;
+}
 const RES = ['money', 'compute', 'talent'];
 function drawMap() {
   const at = r => [r.x * 12.4 - 36, r.y * 10 - 34];
@@ -102,7 +116,7 @@ function drawMap() {
     tile.append(svg('title', {}, `${r.name}: ${GIVES[r.kind]}. Loyalty ${r.stability}: your points here must go above it to take the region.`),
       svg('rect', {x:-52, y:-32, width:104, height:64, rx:9, fill:r.owner === null ? '#101833' : color, 'fill-opacity':r.owner === null ? .92 : 1, stroke:color, 'stroke-width':2}),
       svg('text', {y:-15, class:'name'}, r.name),
-      svg('text', {y:5, class:'adds'}, isHome(r) ? '+1 of each' : ADDS[r.kind]),
+      adds(r),
       svg('text', {y:23}, `loyalty ${r.stability}`));
     if (r.owner !== null) tile.classList.add('owned');
     r.dep.map((v, i) => [v, i]).filter(([v]) => v).forEach(([v, i], n) => tile.append(
@@ -122,14 +136,14 @@ function incomeSources(i) {
     const parts = [...held.map(r => `${!isHome(r) && r.kind === 'chips' ? 2 : 1} ${r.name}`)];
     const more = s.regions.filter(r => r.owner !== i && !isHome(r) && kinds[res].includes(r.kind)).map(r => r.name);
     const row = el('div', '');
-    row.append(el('b', `${res[0].toUpperCase() + res.slice(1)} +${s.income[i][k]}: `), (parts.join(' + ') || 'no regions give this') + (s.war ? ', halved by war' : ''),
+    row.append(el('b', `+${s.income[i][k]} `), icon(res), ' from ', (parts.join(' + ') || 'no regions give this') + (s.war ? ', halved by war' : ''),
       el('small', `Get more by taking ${more.join(', ')}.`));
     return row;
   });
 }
 function drawFlatTrack() {
   const head = el('div', '', {className:'lane'});
-  head.append(el('b', 'Player'), ...RES.map(r => el('b', r[0].toUpperCase() + r.slice(1), {className:'num'})),
+  head.append(el('b', 'Player'), ...RES.map(r => { const h = el('b', '', {className:'num'}); h.append(icon(r)); return h; }),
     ...Array.from({length:state.top + 1}, (_, n) => {
       const cell = el('span', String(n), {className:'cell'});
       if (n) cell.append(el('small', `${state.prices[n - 1]}+${state.prices[n - 1]}`));

@@ -11,7 +11,8 @@ body{margin:0;background:#0b1020;color:#e8ecf8;font:14px system-ui,sans-serif;di
 #income div{margin-bottom:6px}#income small{display:block;color:#9aa6c8}
 .cell{background:#1c2647;border-radius:3px;text-align:center;min-height:18px;font-weight:700;color:#fff;text-shadow:0 0 3px #000}
 .cell small{display:block;font-weight:400;color:#aeb9da}
-#map{overflow:auto;margin-top:8px}#map svg{display:block;width:100%;min-width:900px}
+#map{overflow:auto;margin-top:8px}#map svg{display:block;width:100%;min-width:760px;max-height:calc(100vh - 225px);margin:0 auto}
+.icon{width:1.15em;height:1.15em;vertical-align:-.2em;margin:0 1px}
 .land{fill:#233a5e;stroke:#4a6a9c;stroke-width:1}.tile text{fill:#c9d3f0;font-size:12px;text-anchor:middle}
 .tile text.name{fill:#fff;font-size:13px;font-weight:700}.tile text.adds{fill:#fff;font-size:16px;font-weight:700}.tile.owned text{fill:#0b1020}.tile text.dep{fill:#000;font-weight:700}
 .tile.target{cursor:pointer}.tile.target rect{fill:#3a4c8f}
@@ -21,12 +22,18 @@ button{background:#26325c;color:inherit;border:1px solid #42528c;border-radius:6
 button:disabled{opacity:.35;cursor:default}button.on{background:#4f6bd8}
 #log div{padding:2px 0;border-bottom:1px solid #222c50}
 details p{margin:6px 0;color:#c5cde6}summary{cursor:pointer;margin-top:10px}
-@media(max-width:700px){body{flex-direction:column}#scene{flex:none;height:55vh}.cell small,.num small{display:none}.lane{grid-template-columns:70px repeat(3,26px) repeat(11,minmax(0,1fr));gap:1px}b.num{font-size:0}b.num::first-letter{font-size:11px}b.num{display:block}#side{width:100%;flex:1}}
+@media(max-width:700px){body{flex-direction:column}#scene{flex:none;height:55vh}.cell small,.num small{display:none}#map svg{max-height:none}.lane{grid-template-columns:70px repeat(3,26px) repeat(11,minmax(0,1fr));gap:1px}b.num{font-size:13px}#side{width:100%;flex:1}}
 </style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-money" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="#f4c542" stroke="#8a6410" stroke-width="2"/><circle cx="12" cy="12" r="6" fill="none" stroke="#8a6410" stroke-width="2"/></symbol>
+<symbol id="i-talent" viewBox="0 0 24 24"><g fill="#ff9ec4" stroke="#7a2a4f" stroke-width="1.5"><circle cx="12" cy="7" r="5.2"/><path d="M2.5 23c0-6 4.2-9.5 9.5-9.5s9.5 3.5 9.5 9.5z"/></g></symbol>
+<symbol id="i-compute" viewBox="0 0 24 24"><path d="M8 1v4M12 1v4M16 1v4M8 19v4M12 19v4M16 19v4M1 8h4M1 12h4M1 16h4M19 8h4M19 12h4M19 16h4" stroke="#0e5c6b" stroke-width="2"/><rect x="4" y="4" width="16" height="16" rx="2" fill="#57d6ea" stroke="#0e5c6b" stroke-width="2"/><rect x="8.5" y="8.5" width="7" height="7" fill="#0e5c6b"/></symbol>
+</svg>
 <div id="scene"><div id="track"></div><div id="map"></div></div>
 <div id="side"><h1>Recursive: The Takeover</h1><div id="status">Connecting…</div><div id="buttons"></div><div id="invite"></div><div id="income"></div><details open><summary><b>How to play</b></summary>
 <p>Race to step 10 on the breakthrough track above the map. You have 3 actions a turn.</p>
 <p><b>Compute and talent</b> pay for research, and it gets dearer as you climb. <b>Money</b> (with compute) pays for investing.</p>
+<p><svg class="icon"><use href="#i-money"/></svg> money &nbsp; <svg class="icon"><use href="#i-compute"/></svg> compute &nbsp; <svg class="icon"><use href="#i-talent"/></svg> talent</p>
 <p>You only get what your regions give, at the start of your turn. Your home gives 1 money, 1 compute and 1 talent. Elsewhere: chips +2 compute, energy +1 compute, talent +1 talent, market +1 money. A neutral region falls to one invest.</p>
 <p><b>Loyalty</b> is how hard a region is to take. The coloured circles are the points each player has invested there; go above the loyalty and the region is yours. Each invest adds 2.</p>
 <p><b>Talent</b> comes from your home and from talent regions. Spying can also steal it.</p>
