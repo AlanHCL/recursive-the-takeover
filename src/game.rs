@@ -20,7 +20,7 @@ const COOLING: i32 = 1;
 /// id, name, map x, map y, supplies
 const REGIONS: [(&str, &str, i32, i32, &str); 23] = [
     ("can", "Canada", 14, 10, "talent"), ("usw", "US West", 9, 25, "talent"), ("use", "US East", 21, 26, "market"),
-    ("mex", "Mexico", 14, 40, "market"), ("and", "Andes", 22, 56, "talent"), ("bra", "Brazil", 32, 62, "market"),
+    ("mex", "Mexico", 14, 40, "talent"), ("and", "Andes", 22, 56, "talent"), ("bra", "Brazil", 32, 62, "market"),
     ("uk", "Britain", 43, 15, "talent"), ("nor", "Nordics", 54, 8, "energy"), ("weu", "West Europe", 47, 27, "market"),
     ("eeu", "East Europe", 57, 22, "talent"), ("naf", "North Africa", 47, 43, "energy"), ("waf", "West Africa", 43, 57, "market"),
     ("saf", "Southern Africa", 54, 72, "energy"), ("gul", "Gulf", 60, 43, "energy"), ("rus", "Russia", 71, 11, "energy"),
@@ -741,7 +741,7 @@ mod tests {
     #[test]
     fn an_ai_with_no_market_saves_its_money_instead_of_rolling() {
         let mut g = Game::new([false; N], 1);
-        for id in ["use", "can", "mex"] { let r = g.idx(id); g.regions[r].owner = Some(0); }
+        for id in ["use", "can", "bra"] { let r = g.idx(id); g.regions[r].owner = Some(0); }
         let home = g.idx("usw");
         g.regions[home].fabs = 1;
         (g.players[0].money, g.players[0].compute, g.players[0].talent) = (3, 0, 0);

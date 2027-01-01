@@ -33,8 +33,8 @@ Regions are neighbours if a dotted line joins them on the map: gold over land, b
 
 | Region gives | Each turn | Regions |
 | --- | --- | --- |
-| Talent | +1 talent | Canada, US West, Andes, Britain, East Europe, Central Asia, India, Southeast Asia, Australia |
-| Market | +1 money | US East, Mexico, Brazil, West Europe, West Africa, China |
+| Talent | +1 talent | Canada, US West, Mexico, Andes, Britain, East Europe, Central Asia, India, Southeast Asia, Australia |
+| Market | +1 money | US East, Brazil, West Europe, West Africa, China |
 | Energy | +1 chip | Nordics, North Africa, Southern Africa, Gulf, Russia |
 | Chips | +2 chips | Korea, Japan, Taiwan |
 
