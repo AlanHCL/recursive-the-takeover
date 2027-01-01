@@ -62,7 +62,6 @@ Countries take turns in the order in the table above. After all six, the round e
 | --- | --- | --- |
 | Invest | 1 money, 1 chip | Put 2 points in a neighbouring region you do not hold |
 | Protect: raise loyalty | 1 money | Add 1 loyalty to a region you hold, up to 8 |
-| Protect: remove rivals | 1 money a point | Remove rival points from a region you hold |
 | Build a University | 5 money | +1 talent a turn |
 | Build a Fab | 5 money | +1 chip a turn |
 | Build a Market | 5 money | +1 money a turn |
@@ -78,8 +77,6 @@ Countries take turns in the order in the table above. After all six, the round e
 A neutral region has no loyalty, so one invest takes it. A region you hold has loyalty 4, and your home has loyalty 5, plus any you have raised.
 
 You take a region when your points in it go above its loyalty. All points and raised loyalty there are then cleared.
-
-When removing rival points, take them from the strongest rival first. If you cannot pay for all of them, remove as many as you can.
 
 A country with no regions is out of the game.
 
@@ -151,7 +148,7 @@ An attack that lands also ends the leader's turn. Nobody is eliminated, and play
 
 For each AI action, take the first rule that applies.
 
-1. **Defend:** if a rival could take its home with one invest, remove rival points there.
+1. **Defend:** if a rival could take its home with one invest, raise its loyalty, if it is below 8.
 2. **Stop the leader:** if a rival is at step 9, sabotage that rival.
 3. **Expand:** while it holds fewer than 4 regions, invest in the region closest to flipping, preferring talent on a tie.
 4. **Research:** if it can afford to, and has not already done so twice this turn.
@@ -166,7 +163,7 @@ For each AI action, take the first rule that applies.
 | 5 | Spy on the most advanced rival, stealing whichever of chips or talent it has more of |
 | 6 | Raise tension |
 
-If two targets tie, roll to choose between them. AI countries never raise loyalty.
+If two targets tie, roll to choose between them. AI countries raise loyalty only to defend their home.
 
 **Cyber attack:** each AI rival rolls once, after the people have bid, and bids one less than the roll: a 1 bids nothing, and a 5 or 6 bids 4. It bids less if it cannot pay.
 

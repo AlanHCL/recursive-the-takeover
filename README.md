@@ -41,7 +41,7 @@ restart or redeploy, including when a free instance sleeps. An empty game expire
 - A University (+1 talent), Fab (+1 compute) or Market (+1 money) costs 5 money; a region holds one building.
 - Research costs compute and talent, each: 1 for steps 1-2, then 1 more every second step (5 for steps 9-10).
 - Money bonus each turn: +1 at steps 5-6, +2 at 7-8, +3 at 9-10.
-- Protect: raise your region's loyalty (1 money a point, up to 8) or remove rival points.
+- Protect: raise your region's loyalty (1 money a point, up to 8). Rival points stay where they are.
 - No base income: you get what your regions give. A home gives 1 money, 1 compute and 1 talent; chip regions give 2 compute. Players start holding 1 of each.
 - Neutral regions have no loyalty, so one invest takes them. Canada, Andes, Central Asia and Australia supply talent.
 - Raise tension is +1, and tension cools by 1 each round without a war.

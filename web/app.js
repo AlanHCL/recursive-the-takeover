@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { LAND } from './land.js';
 
-const NAMES = {invest:'Invest',university:'Build - University',fab:'Build - Fab',market:'Build - Market',research:'Research',resist:'Protect - Remove rivals',fortify:'Protect - Raise loyalty',stealchips:'Spy - Steal chips',stealtalent:'Spy - Steal talent',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
+const NAMES = {invest:'Invest',university:'Build - University',fab:'Build - Fab',market:'Build - Market',research:'Research',fortify:'Protect - Raise loyalty',stealchips:'Spy - Steal chips',stealtalent:'Spy - Steal talent',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
 // How the actions are grouped in the side menu.
-const GROUPS = {invest:'Territory', resist:'Territory', fortify:'Territory', attack:'Territory', university:'Grow', fab:'Grow', market:'Grow', research:'Grow',
+const GROUPS = {invest:'Territory', fortify:'Territory', attack:'Territory', university:'Grow', fab:'Grow', market:'Grow', research:'Grow',
   stealchips:'Rivals', stealtalent:'Rivals', sabotage:'Rivals', push:'Rivals'};
 const GIVES = {chips:'chips +2 compute',energy:'energy +1 compute',talent:'talent +1 talent',market:'market +1 money'};
 const SEATS = ['America','Europe','China','India','Gulf States','Brazil'];
@@ -99,10 +99,10 @@ const svg = (tag, attrs, text) => { const e = document.createElementNS('http://w
 // neighbour, or protect your own region if rivals have points there.
 // The server only lists regions you can act on and afford.
 const targetsOf = action => state.options?.find(o => o.action === action)?.targets.map(t => t.target) ?? [];
-const clickable = () => new Set(picking ? targetsOf(picking) : [...targetsOf('invest'), ...targetsOf('resist')]);
+const clickable = () => new Set(targetsOf(picking || 'invest'));
 function pickRegion(id) {
   if (!clickable().has(id)) return;
-  send({type:'act', action:picking || (targetsOf('resist').includes(id) ? 'resist' : 'invest'), target:id}); picking = null;
+  send({type:'act', action:picking || 'invest', target:id}); picking = null;
 }
 const isHome = r => r.owner !== null && state.players[r.owner].home === r.id;
 const ADDS = {chips:[2, 'compute'], energy:[1, 'compute'], talent:[1, 'talent'], market:[1, 'money']};
@@ -624,7 +624,7 @@ function drawStatus() {
   } else if (!s.mine.length) hint('You are watching. Use Options to take a country.');
   else if (!mine) hint(`Waiting for ${label(p)}…`);
   else if (picking) hint(`${NAMES[picking]}: choose a target${s.options.find(o => o.action === picking).targets.some(t => typeof t.target === 'string') ? ', here or on the map' : ''}.`);
-  else hint(targetsOf('invest').length || targetsOf('resist').length ? 'Choose an action, or click a dashed region on the map.' : 'Choose an action or end your turn.');
+  else hint(targetsOf('invest').length ? 'Choose an action, or click a dashed region on the map.' : 'Choose an action or end your turn.');
   $('status').replaceChildren(...out);
 }
 // One row per action: its name, then what it costs.

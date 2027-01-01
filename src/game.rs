@@ -33,8 +33,8 @@ const SEATS: [(&str, &str, &str); 6] = [
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Action { Invest, University, Fab, Market, Research, Resist, Fortify, StealChips, StealTalent, Sabotage, Push, Attack }
-pub const ACTIONS: [Action; 12] = [Action::Invest, Action::University, Action::Fab, Action::Market, Action::Research, Action::Resist, Action::Fortify, Action::StealChips, Action::StealTalent, Action::Sabotage, Action::Push, Action::Attack];
+pub enum Action { Invest, University, Fab, Market, Research, Fortify, StealChips, StealTalent, Sabotage, Push, Attack }
+pub const ACTIONS: [Action; 11] = [Action::Invest, Action::University, Action::Fab, Action::Market, Action::Research, Action::Fortify, Action::StealChips, Action::StealTalent, Action::Sabotage, Action::Push, Action::Attack];
 
 /// A region id, a seat number, or nothing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -128,22 +128,11 @@ impl Game {
         })
     }
 
-    fn top_rival(r: &Region, i: usize) -> Option<usize> {
-        (0..6).filter(|&j| j != i && r.dep[j] > 0).max_by_key(|&j| r.dep[j])
-    }
-
-    fn rival_points(&self, r: &Region, i: usize) -> i32 { (0..6).filter(|&j| j != i).map(|j| r.dep[j]).sum() }
-
-    pub fn cost(&self, a: Action, t: &Target) -> Cost {
+    pub fn cost(&self, a: Action) -> Cost {
         match a {
             Action::Invest => (1, 1, 0),
             Action::University | Action::Fab | Action::Market => (BUILD_COST, 0, 0),
             Action::Research => { let n = research_price(self.players[self.turn].progress); (0, n, n) }
-            // 1 money for each rival point removed, as far as the money goes.
-            Action::Resist => {
-                let points = match t { Target::Region(id) => self.rival_points(self.region(id), self.turn), _ => 1 };
-                (points.min(self.players[self.turn].money).max(1), 0, 0)
-            }
             Action::Fortify => (1, 0, 0),
             Action::StealChips | Action::StealTalent => (2, 0, 0),
             Action::Sabotage => (3, 0, 1),
@@ -163,14 +152,13 @@ impl Game {
             Action::University | Action::Fab | Action::Market => ids(&|r| r.owner == Some(me) && r.universities + r.fabs + r.markets < BUILD_MAX),
             Action::Research => if self.researched < 2 && p.progress < TOP { vec![Target::None] } else { vec![] },
             Action::Fortify => ids(&|r| r.owner == Some(me) && r.stability < LOYALTY_MAX),
-            Action::Resist => ids(&|r| r.owner == Some(me) && Self::top_rival(r, me).is_some()),
             Action::StealChips => rivals().filter(|&j| self.players[j].compute > 0).map(Target::Seat).collect(),
             Action::StealTalent => rivals().filter(|&j| self.players[j].talent > 0).map(Target::Seat).collect(),
             Action::Sabotage => rivals().filter(|&j| self.players[j].progress > 0).map(Target::Seat).collect(),
             Action::Push => if self.war { vec![] } else { vec![Target::None] },
             Action::Attack => if self.war { ids(&|r| r.owner != Some(me) && self.near(me, r)) } else { vec![] },
         };
-        list.into_iter().filter(|t| { let (m, c, tl) = self.cost(a, t); p.money >= m && p.compute >= c && p.talent >= tl }).collect()
+        list.into_iter().filter(|_| { let (m, c, tl) = self.cost(a); p.money >= m && p.compute >= c && p.talent >= tl }).collect()
     }
 
     fn take(&mut self, r: usize, i: usize) {
@@ -190,7 +178,7 @@ impl Game {
     pub fn act(&mut self, a: Action, t: Target) -> bool {
         if !matches!(self.phase, Phase::Action) || !self.targets(a).contains(&t) { return false; }
         let me = self.turn;
-        let (m, c, tl) = self.cost(a, &t);
+        let (m, c, tl) = self.cost(a);
         let p = &mut self.players[me];
         p.money -= m; p.compute -= c; p.talent -= tl;
         self.actions -= 1;
@@ -227,17 +215,6 @@ impl Game {
                 let r = self.idx(&id);
                 self.regions[r].markets += 1;
                 self.say(format!("{who} builds a Market in {}.", self.regions[r].name));
-            }
-            (Action::Resist, Target::Region(id)) => {
-                let r = self.idx(&id);
-                // The money was worked out before paying: strongest rival first.
-                let mut left = m;
-                while let Some(j) = Self::top_rival(&self.regions[r], me).filter(|_| left > 0) {
-                    let n = left.min(self.regions[r].dep[j]);
-                    self.regions[r].dep[j] -= n;
-                    left -= n;
-                    self.say(format!("{who} removes {n} of {}'s points from {}.", self.name(j), self.regions[r].name));
-                }
             }
             (Action::StealChips, Target::Seat(j)) => {
                 let n = self.players[j].compute.min(2);
@@ -432,8 +409,8 @@ impl Game {
         let me = self.turn;
         let home = self.region(self.players[me].home);
         let home_t = Target::Region(home.id.into());
-        if home.owner == Some(me) && (0..6).any(|j| j != me && home.dep[j] + 2 > home.stability) && self.targets(Action::Resist).contains(&home_t) {
-            self.act(Action::Resist, home_t);
+        if home.owner == Some(me) && (0..6).any(|j| j != me && home.dep[j] + 2 > home.stability) && self.targets(Action::Fortify).contains(&home_t) {
+            self.act(Action::Fortify, home_t);
             return;
         }
         let hot: Vec<Target> = self.targets(Action::Sabotage).into_iter().filter(|t| matches!(t, Target::Seat(j) if self.players[*j].progress >= TOP - 1)).collect();
@@ -617,23 +594,6 @@ mod tests {
             for other in [Action::Market, Action::Fab, Action::University] { assert!(!g.act(other, home()), "the region is full"); }
             assert!(!g.act(build, Target::Region("chn".into())), "not yours");
         }
-    }
-
-    #[test]
-    fn protecting_removes_as_many_rival_points_as_you_pay_for() {
-        let mut g = Game::new([true; 6], 1);
-        let r = g.idx("usw");
-        g.regions[r].dep[1] = 4;
-        g.regions[r].dep[2] = 2;
-        let home = || Target::Region("usw".into());
-        g.players[0].money = 5;
-        g.players[0].talent = 0;
-        assert!(g.act(Action::Resist, home()));
-        assert_eq!((g.players[0].money, g.regions[r].dep[1], g.regions[r].dep[2]), (0, 0, 1));
-        assert!(!g.act(Action::Resist, home()), "no money left");
-        g.players[0].money = 3;
-        assert!(g.act(Action::Resist, home()));
-        assert_eq!((g.players[0].money, g.regions[r].dep[2]), (2, 0), "pays only for what is there");
     }
 
     #[test]
