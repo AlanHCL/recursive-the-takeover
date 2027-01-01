@@ -3,7 +3,7 @@ mod game;
 
 use axum::{extract::{ws::{Message, WebSocket, WebSocketUpgrade}, State}, http::{header, HeaderMap, StatusCode}, response::IntoResponse, routing::get, Router};
 use futures_util::{SinkExt, StreamExt};
-use game::{Action, Game, Phase, Target, ACTIONS, LINKS, ROUNDS, TOP};
+use game::{Action, Game, Phase, Target, ACTIONS, LINKS, TOP};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{collections::HashMap, sync::{Arc, Mutex}, time::{Duration, Instant}};
@@ -107,7 +107,7 @@ impl Room {
             }
         }
         json!({"lobby": false, "mine": mine, "taken": taken, "people": self.connected, "phase": phase, "contain": contain, "winner": winner, "options": options,
-            "round": g.round, "rounds": ROUNDS, "top": TOP, "turn": g.turn, "actions": g.actions, "tension": g.tension, "war": g.war,
+            "round": g.round, "top": TOP, "turn": g.turn, "actions": g.actions, "tension": g.tension, "war": g.war,
             "income": (0..6).map(|i| g.income(i)).collect::<Vec<_>>(), "prices": (0..TOP).map(game::research_price).collect::<Vec<_>>(),
             "regions": g.regions, "players": g.players, "links": LINKS, "log": g.log})
     }

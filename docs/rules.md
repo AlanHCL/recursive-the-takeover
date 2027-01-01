@@ -72,21 +72,15 @@ Rivals can copy any technology except the final breakthrough, so no one gets far
 
 ## Breakthrough track and game length
 
-The breakthrough is step 10 on a public track, sized for a game of about an hour. *(All details below are proposed and need playtesting.)*
+The breakthrough is step 10 on a public track, aiming for a game of about an hour. *(All details below are proposed and need playtesting.)*
 
 - A research action moves a player up one step. It costs compute and talent, each: 1 for steps 1–3, 2 for steps 4–7 and 3 for steps 8–10.
-- A player can research at most twice a turn, so nobody can finish before round 5.
+- A player can research at most twice a turn, so progress has a speed limit.
 - A player three or more steps behind the leader gets one free step each round, through copying.
 - Sabotage knocks a rival back one step.
 - Step 10 cannot be copied. Reaching it starts the containment attempt.
-- The game ends after round 8. If nobody has won, the player holding the most regions wins.
+- There is no round limit: the game runs until someone wins by breakthrough, or only one player is left.
 
-| Part of the game | Minutes |
-| --- | --- |
-| Setup | 5 |
-| 8 rounds at about 6 minutes each | 48 |
-| Containment attempts | 7 |
-| **Total** | **60** |
 
 ## Breakthrough and containment
 
@@ -137,4 +131,4 @@ If two targets tie, roll to choose between them.
 ## Open questions
 
 - [ ] How big is the fixed share each committing rival pays for containment?
-- [ ] Can six seats really finish a round in about 6 minutes? Playtest the ten-step track.
+- [ ] With no round limit, does a game still finish in about an hour?

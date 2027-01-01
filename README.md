@@ -53,6 +53,6 @@ These are placeholders, not decisions:
 - Starting resources, action costs, region stability (neutral 3, owned 4, home 5).
 - Investing adds 2 dependence; it reaches only regions next to yours (or your home).
 - One event per round. Tension resets to 4 after a war round.
-- After round 8, ties on regions go to the larger stockpile.
+- No round limit (AI-only games take a median of 17 rounds, the longest 51).
 - AI players in a war attack when they cannot flip a region.
 - Anyone seated in a game can reset it.

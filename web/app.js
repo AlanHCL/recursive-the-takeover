@@ -44,7 +44,7 @@ function model() {
     lines.push('You are watching. Take a seat to play:');
     s.players.forEach((q, i) => { if (!s.taken[i] && !q.out) btn(`Play ${q.country}`, () => send({type:'claim', seat:i})); });
   }
-  lines.push(`Round ${s.round}/${s.rounds}   Tension ${s.tension}/10${s.war ? '   WAR' : ''}`);
+  lines.push(`Round ${s.round}   Tension ${s.tension}/10${s.war ? '   WAR' : ''}`);
   if (s.phase === 'over') {
     lines.push(`${label(s.players[s.winner])} wins!`);
     btn('New game', () => send({type:'reset'}));

@@ -3,7 +3,6 @@ use rand::{rngs::StdRng, Rng, SeedableRng};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const ROUNDS: u32 = 8;
 pub const TOP: i32 = 10;
 const PUSH: i32 = 1;
 /// AI players expand until they hold this many regions, then research.
@@ -86,7 +85,7 @@ impl Game {
         let mut g = Game { regions, players, round: 1, turn: 0, actions: 3, researched: 0, tension: 0, war: false, phase: Phase::Action, log: vec![], triggered: 0, rng: StdRng::seed_from_u64(seed) };
         for i in 0..6 { let r = g.idx(g.players[i].home); g.regions[r].owner = Some(i); }
         g.refresh();
-        g.say(format!("Round 1 of {ROUNDS}."));
+        g.say("Round 1.");
         g.start_turn();
         g
     }
@@ -236,6 +235,9 @@ impl Game {
 
     pub fn end_turn(&mut self) {
         if !matches!(self.phase, Phase::Action) { return; }
+        // With no round limit, being the only one left also ends the game.
+        let mut alive = (0..6).filter(|&i| !self.players[i].out);
+        if let (Some(last), None) = (alive.next(), alive.next()) { return self.finish(last, "nobody else is left"); }
         loop {
             self.turn += 1;
             if self.turn == 6 {
@@ -259,10 +261,6 @@ impl Game {
         }
         if self.war { self.war = false; self.tension = 4; self.say("The war ends."); }
         else { self.tension = (self.tension - COOLING).max(0); }
-        if self.round >= ROUNDS {
-            let best = *alive.iter().max_by_key(|&&i| (self.owned(i), self.players[i].stock())).expect("someone is alive");
-            return self.finish(best, "holds the most regions after the last round");
-        }
         match self.rng.random_range(0..5) {
             0 => {
                 if let Some(&i) = alive.iter().min_by_key(|&&i| self.players[i].progress) { self.players[i].progress += 1; }
@@ -283,7 +281,7 @@ impl Game {
         self.tension = self.tension.min(10);
         if self.tension >= 10 { self.war = true; self.say("WAR. Attacks are allowed and income is halved this round."); }
         self.round += 1;
-        self.say(format!("Round {} of {ROUNDS}.", self.round));
+        self.say(format!("Round {}.", self.round));
     }
 
     fn finish(&mut self, i: usize, why: &str) {
@@ -409,12 +407,16 @@ mod tests {
     fn ai_games_always_finish() {
         let (n, mut reached, mut wars, mut steps) = (5000, 0, 0, 0);
         let (mut first, mut failed, mut wins) = (0, 0, [0; 6]);
+        let mut lengths = vec![];
         for seed in 0..n {
             let mut g = Game::new([false; 6], seed);
             let mut war = false;
             let mut at = 0;
-            for _ in 0..2000 { g.ai_step(); war |= g.war; if at == 0 && g.triggered > 0 { at = g.round; } }
+            let last;
+            for _ in 0..20_000 { if matches!(g.phase, Phase::Over(_)) { break; } g.ai_step(); war |= g.war; if at == 0 && g.triggered > 0 { at = g.round; } }
             first += at;
+            last = g.round;
+            lengths.push(last);
             failed += u32::from(g.log.iter().any(|m| m.contains("containment failed")));
             if let Phase::Over(w) = g.phase { wins[w] += 1; }
             assert!(matches!(g.phase, Phase::Over(_)), "seed {seed} did not finish");
@@ -422,6 +424,8 @@ mod tests {
             wars += u32::from(war);
             steps += g.players.iter().map(|p| p.progress).sum::<i32>();
         }
+        let mut sorted = lengths.clone(); sorted.sort();
+        println!("rounds to finish: median {}, 90th percentile {}, longest {}", sorted[sorted.len() / 2], sorted[sorted.len() * 9 / 10], sorted[sorted.len() - 1]);
         println!("games {n}: breakthrough in {reached}, war in {wars}, average final step {:.1}", steps as f64 / (n * 6) as f64);
         println!("first breakthrough round {:.1}, leader won by failed containment {failed}, wins by seat {wins:?}", f64::from(first) / f64::from(reached.max(1)));
     }
