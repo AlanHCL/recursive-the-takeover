@@ -237,26 +237,64 @@ const wood = new THREE.MeshStandardMaterial({map:woodGrain(), roughness:.65});
 function plank(parent, w, h, d, x, y, z) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood); m.position.set(x, y, z); parent.add(m); return m;
 }
-const board = new THREE.Group(); board.visible = false; scene.add(board);
+const board = new THREE.Group(), deck = new THREE.Group(), parts = new THREE.Group(); board.visible = false; scene.add(board); board.add(deck); deck.add(parts);
 const track = canvasPlane(2048, 420, 1.8, .369), map = canvasPlane(2480, 1530, 1.8, 1.11), news = canvasPlane(2048, 420, 1.8, .369);
 
 const SLOPE = .52, FRONT = {y:.8, z:-.6}, DEPTH = 1.23;  // slope in radians, about 30 degrees
 const back = {y:FRONT.y + DEPTH * Math.sin(SLOPE), z:FRONT.z - DEPTH * Math.cos(SLOPE)};
-const top = new THREE.Group(); top.position.set(0, (FRONT.y + back.y) / 2, (FRONT.z + back.z) / 2); top.rotation.x = SLOPE; board.add(top);
+const top = new THREE.Group(); top.position.set(0, (FRONT.y + back.y) / 2, (FRONT.z + back.z) / 2); top.rotation.x = SLOPE; parts.add(top);
+parts.position.set(0, -FRONT.y, -FRONT.z);                           // so that size changes about the front edge
 plank(top, 1.96, .05, DEPTH, 0, -.025, 0);
 plank(top, 1.96, .045, .04, 0, .01, DEPTH / 2 + .01);             // lip along the front edge
 map.mesh.rotation.x = -Math.PI / 2; map.mesh.position.y = .002; top.add(map.mesh);
 
 const wall = back.z - .025;
-plank(board, 1.96, .88, .05, 0, back.y + .4, wall);
-plank(board, 2.02, .05, .09, 0, back.y + .865, wall);              // top rail
-news.mesh.position.set(0, back.y + .215, wall + .027); track.mesh.position.set(0, back.y + .62, wall + .027);
-board.add(news.mesh, track.mesh);
-for (const x of [-.9, .9]) {
-  plank(board, .09, FRONT.y - .03, .09, x, (FRONT.y - .03) / 2, FRONT.z - .08);
-  plank(board, .09, back.y - .11, .09, x, (back.y - .11) / 2, back.z + .08);   // stops below the slope
-  plank(board, .05, .07, FRONT.z - back.z - .16, x, .25, (FRONT.z + back.z) / 2);
+plank(parts, 1.96, 1, .05, 0, back.y + .46, wall);
+plank(parts, 2.02, .05, .09, 0, back.y + .985, wall);              // top rail
+// A wooden frame round a display. Holding the frame moves the display.
+function frame(display, w, h, trim = .045) {
+  const m = display.mesh;
+  m.userData.frame = [[w + 2 * trim, trim, 0, (h + trim) / 2], [w + 2 * trim, trim, 0, -(h + trim) / 2],
+    [trim, h, (w + trim) / 2, 0], [trim, h, -(w + trim) / 2, 0]].map(([bw, bh, x, y]) => plank(m, bw, bh, .03, x, y, -.005));
 }
+frame(track, 1.8, .369); frame(news, 1.8, .369);
+const HOME = {news:new THREE.Vector3(0, back.y + .25, wall + .045), track:new THREE.Vector3(0, back.y + .71, wall + .045)};
+parts.add(news.mesh, track.mesh);
+
+// A brass bar under the front edge: hold it to move the table.
+const handle = new THREE.Mesh(new THREE.BoxGeometry(.6, .07, .05), new THREE.MeshStandardMaterial({color:'#d9b25a', metalness:.5, roughness:.35}));
+handle.position.set(0, FRONT.y - .065, FRONT.z + .03);
+const grip = canvasPlane(512, 60, .56, .0656); grip.g.fillStyle = '#d9b25a'; grip.g.fillRect(0, 0, 512, 60);
+grip.g.fillStyle = '#2b1b08'; grip.g.font = 'bold 36px system-ui'; grip.g.textAlign = 'center'; grip.g.fillText('Hold here to move', 256, 43);
+grip.mesh.position.z = .026; handle.add(grip.mesh); parts.add(handle);
+
+// Where the table stands and how big it is. Remembered between visits.
+const DEFAULT_PLACE = {x:0, y:FRONT.y, z:FRONT.z, s:2 / 3, yaw:0};
+let place = {...DEFAULT_PLACE};
+try { Object.assign(place, JSON.parse(localStorage.getItem('table'))); } catch { /* keep the default */ }
+const within = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const legs = [-1, 1].flatMap(side => [0, 1, 2].map(kind => ({side, kind, mesh:plank(board, 1, 1, 1, 0, 0, 0)})));
+function placeTable() {
+  place.s = within(place.s, .3, 1.6); place.y = within(place.y, .35, 1.4);
+  const {x, y, z, s, yaw} = place, rise = DEPTH * Math.sin(SLOPE), depth = DEPTH * Math.cos(SLOPE);
+  board.position.set(x, y, z); board.rotation.y = yaw; deck.scale.setScalar(s);
+  // The legs are not scaled with the table: they always reach from it down to the floor.
+  for (const {side, kind, mesh} of legs) {
+    const height = kind === 0 ? y - .03 * s : y + (rise - .11) * s;
+    if (kind < 2) { mesh.scale.set(.09 * s, height, .09 * s); mesh.position.set(side * .9 * s, height / 2 - y, (kind ? .08 - depth : -.08) * s); }
+    else { mesh.scale.set(.05 * s, .07 * s, (depth - .16) * s); mesh.position.set(side * .9 * s, .25 - y, -depth / 2 * s); }
+  }
+}
+// How far each display has been moved from where it belongs, and its size.
+let moved = {};
+try { moved = JSON.parse(localStorage.getItem('displays')) ?? {}; } catch { /* keep them where they belong */ }
+const offset = name => moved[name] ?? {x:0, y:0, z:0, s:name === 'panel' ? .75 : 1, yaw:null};
+function keepPlace() {
+  try { localStorage.setItem('table', JSON.stringify(place)); localStorage.setItem('displays', JSON.stringify(moved)); } catch { /* private window */ }
+}
+function resizeTable(factor) { place.s *= factor; placeTable(); keepPlace(); if (state) drawPanel(model()); }
+function resetLayout() { place = {...DEFAULT_PLACE}; moved = {}; placeTable(); placeDisplays(); keepPlace(); if (state) drawPanel(model()); }
+placeTable();
 
 // The flags and resource icons from index.html, as images a canvas can draw.
 const ART = {};
@@ -350,10 +388,28 @@ function drawHeadset() { drawHeadsetTrack(); drawHeadsetNews(); }
 const panel = canvasPlane(1024, 1280, 1, 1.25);
 panel.mesh.visible = false; scene.add(panel.mesh);
 let hits = [], howTo = false;
+frame(panel, 1, 1.25);
+const UP = new THREE.Vector3(0, 1, 0);
+// Where a display belongs, in its parent's space, and which way that place turns.
+function home(name) {
+  if (name === 'track' || name === 'news') return {at:HOME[name], yaw:0, turn:0};
+  if (name === 'splash') return {at:new THREE.Vector3(0, 1.35, -1.5), yaw:0, turn:0};
+  const {x, y, z, s, yaw} = place;   // the moves panel stays beside the table wherever it goes
+  return {at:new THREE.Vector3(.98 * s + .38, .5, -.4 * s).applyAxisAngle(UP, yaw).add(new THREE.Vector3(x, y, z)), yaw:yaw - .65, turn:yaw};
+}
+function placeDisplay(name, mesh) {
+  const h = home(name), o = offset(name);
+  mesh.position.set(o.x, o.y, o.z).applyAxisAngle(UP, h.turn).add(h.at);
+  mesh.rotation.y = o.yaw === null ? h.yaw : h.turn + o.yaw;
+  mesh.scale.setScalar(o.s);
+}
+const panelName = () => $('splash').hidden ? 'panel' : 'splash';
+function placeDisplays() { placeDisplay('track', track.mesh); placeDisplay('news', news.mesh); placeDisplay(panelName(), panel.mesh); }
+placeDisplays();
 function drawPanel(m) {
   const splash = !$('splash').hidden, g = panel.g; hits = [];
   board.visible = !splash;
-  panel.mesh.position.set(splash ? 0 : 1.42, splash ? 1.35 : 1.4, splash ? -1.5 : -1.05); panel.mesh.rotation.y = splash ? 0 : -.7;
+  placeDisplays();
   clear(panel, '#141b33');
   g.fillStyle = '#fff'; g.font = 'bold 46px system-ui';
   let y = wrap(g, 'Recursive: The Takeover', 32, 66, 960, 54) + 4;
@@ -377,6 +433,7 @@ function drawPanel(m) {
     buttons([toggle]);
     for (const p of document.querySelectorAll('details p')) { text(p.innerText || p.textContent, 22); y += 6; }
   } else if (splash) {
+    text('Hold the wooden frame to move this screen.', 24, '#9aa6c8'); y += 20;
     // Whatever the web splash screen offers, the headset offers too.
     let row = [];
     for (const e of $('menu').children) {
@@ -385,12 +442,15 @@ function drawPanel(m) {
     }
     buttons(row);
     text(`Game ${location.hash.slice(1)}. ${state.people === 1 ? 'Only you are here.' : `${state.people} browsers are here.`}`, 26, '#9aa6c8');
-    y += 24; buttons([toggle]);
+    y += 24; buttons([toggle, {text:'Reset layout', on:true, fn:resetLayout}]);
   } else {
     for (const line of m.lines) text(line);
     y += 24;
     buttons(m.buttons.filter(b => !b.menu));
     buttons([{text:'Options', on:true, fn:() => $('options').click()}]);
+    text('To move the table hold its brass bar; to move a screen hold its wooden frame. A grip button also works. Use both hands and pull apart to resize.', 24, '#9aa6c8');
+    y += 24;
+    buttons([{text:'Smaller', on:true, fn:() => resizeTable(1 / 1.15)}, {text:'Bigger', on:true, fn:() => resizeTable(1.15)}, {text:'Reset layout', on:true, fn:resetLayout}]);
   }
   panel.tex.needsUpdate = true;
 }
@@ -452,21 +512,74 @@ function regionAt(uv) {
 }
 function hitTest() {
   scene.updateMatrixWorld();
-  const found = ray.intersectObjects(board.visible ? [panel.mesh, map.mesh] : [panel.mesh])[0];
+  const found = ray.intersectObjects(board.visible ? [panel.mesh, map.mesh, track.mesh, news.mesh] : [panel.mesh], false)[0];
   if (!found) return;
   if (found.object === panel.mesh) {
     const x = found.uv.x * panel.w, y = (1 - found.uv.y) * panel.h;
     hits.find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h)?.fn();
-  } else pickRegion(regionAt(found.uv));
+  } else if (found.object === map.mesh) pickRegion(regionAt(found.uv));
 }
+// Moving and resizing. One hand holding a thing moves it and turns it to face you;
+// two hands also resize it as they move apart or together.
+const held = new Set();
+let grab = null, holding = null;   // holding is 'table', 'track', 'news', 'panel' or 'splash'
+const where = c => c.getWorldPosition(new THREE.Vector3());
+const middle = points => points[0].clone().add(points[1] ?? points[0]).multiplyScalar(.5);
+const meshOf = name => name === 'track' ? track.mesh : name === 'news' ? news.mesh : panel.mesh;
+// What a controller points at. With the grip button the face of a screen counts, as well as its frame.
+function pointedAt(c, faces) {
+  ray.setFromXRController(c); scene.updateMatrixWorld();
+  const things = [[panelName(), panel.mesh], ...(board.visible ? [['track', track.mesh], ['news', news.mesh], ['table', handle]] : [])];
+  let best = null;
+  for (const [name, mesh] of things) {
+    if (!mesh.visible) continue;
+    const grips = name === 'table' ? [mesh] : [...mesh.userData.frame, ...(faces ? [mesh] : [])];
+    const hit = ray.intersectObjects(grips, false)[0];
+    if (hit && (!best || hit.distance < best.distance)) best = {name, distance:hit.distance};
+  }
+  return best?.name;
+}
+function regrab() {
+  const points = [...held].map(where);
+  if (!points.length) { grab = holding = null; return; }
+  let from;
+  if (holding === 'table') from = {...place};
+  else { const m = meshOf(holding); scene.updateMatrixWorld(); from = {at:m.getWorldPosition(new THREE.Vector3()), s:m.scale.x}; }
+  grab = {from, at:middle(points), apart:points[1] ? points[0].distanceTo(points[1]) : 0};
+}
+function hold(c, name) { if (name) { holding ??= name; held.add(c); regrab(); } }
+function release(c) { if (held.delete(c)) { regrab(); keepPlace(); if (state) drawPanel(model()); } }
+function drag() {
+  if (!grab) return;
+  const points = [...held].map(where), by = middle(points).sub(grab.at);
+  const zoom = points[1] && grab.apart > .05 ? points[0].distanceTo(points[1]) / grab.apart : 1;
+  const head = renderer.xr.isPresenting ? renderer.xr.getCamera().position : camera.position;
+  const facing = p => Math.atan2(head.x - p.x, head.z - p.z);
+  if (holding === 'table') {
+    place.x = grab.from.x + by.x; place.y = grab.from.y + by.y; place.z = grab.from.z + by.z;
+    place.s = grab.from.s * zoom; place.yaw = facing(place);
+    placeTable();
+  } else {
+    const target = grab.from.at.clone().add(by), m = meshOf(holding), h = home(holding), yaw = facing(target);
+    const local = m.parent.worldToLocal(target).sub(h.at).applyAxisAngle(UP, -h.turn);
+    // A screen on the backboard turns with the table, so its own turn is counted from there.
+    const base = holding === 'track' || holding === 'news' ? place.yaw : h.turn;
+    moved[holding] = {x:local.x, y:local.y, z:local.z, s:within(grab.from.s * zoom, .4, 2.5), yaw:yaw - base};
+  }
+  placeDisplays();
+}
+// A trigger or pinch holds if it is on the brass bar or a frame, or if the other hand is already holding.
+function startSelect(c) { hold(c, holding ?? pointedAt(c, false)); }
 for (let i = 0; i < 2; i++) {
   const c = renderer.xr.getController(i);
   c.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -2.5)])));
-  c.addEventListener('select', () => {
-    ray.setFromXRController(c); hitTest();
-  });
+  c.addEventListener('selectstart', () => startSelect(c));
+  c.addEventListener('select', () => { if (!held.has(c)) { ray.setFromXRController(c); hitTest(); } });
+  c.addEventListener('squeezestart', () => hold(c, holding ?? pointedAt(c, true) ?? (board.visible ? 'table' : panelName())));
+  for (const end of ['selectend', 'squeezeend', 'disconnected']) c.addEventListener(end, () => release(c));
   scene.add(c);
 }
+
 // Pass-through (immersive-ar) where the headset has it, otherwise plain VR.
 async function offerHeadset() {
   const can = mode => navigator.xr?.isSessionSupported(mode).catch(() => false);
@@ -488,5 +601,5 @@ async function offerHeadset() {
 }
 offerHeadset();
 
-renderer.setAnimationLoop(() => renderer.render(scene, camera));
+renderer.setAnimationLoop(() => { drag(); renderer.render(scene, camera); });
 connect();
