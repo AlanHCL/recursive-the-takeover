@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { LAND } from './land.js';
 
 const NAMES = {invest:'Invest',university:'Build - University',fab:'Build - Fab',research:'Research',resist:'Protect',stealchips:'Spy - Steal chips',stealtalent:'Spy - Steal talent',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
+// How the actions are grouped in the side menu.
+const GROUPS = {invest:'Territory', resist:'Territory', attack:'Territory', university:'Grow', fab:'Grow', research:'Grow',
+  stealchips:'Rivals', stealtalent:'Rivals', sabotage:'Rivals', push:'Rivals'};
 const GIVES = {chips:'chips +2 compute',energy:'energy +1 compute',talent:'talent +1 talent',market:'market +1 money'};
 const SEATS = ['America','Europe','China','India','Gulf States','Brazil'];
 const $ = id => document.getElementById(id);
@@ -69,6 +72,7 @@ function model() {
       for (const t of o.targets) {
         const name = typeof t.target === 'string' ? s.regions.find(r => r.id === t.target).name : label(s.players[t.target]);
         btn(name, () => { send({type:'act', action:o.action, target:t.target}); picking = null; }, true, false, t);
+        if (typeof t.target === 'number') buttons.at(-1).flag = t.target;
       }
       btn('Back', () => { picking = null; render(); });
     } else {
@@ -78,8 +82,10 @@ function model() {
         const single = o.targets[0]?.target === null;
         btn(NAMES[o.action],
           () => { if (single) send({type:'act', action:o.action, target:null}); else { picking = o.action; render(); } }, o.targets.length > 0, false, o.cost);
+        buttons.at(-1).group = GROUPS[o.action];
       }
       btn('End turn', () => send({type:'end'}));
+      buttons.at(-1).primary = true;
     }
   }
   return {lines, buttons};
@@ -337,6 +343,9 @@ for (const sym of document.querySelectorAll('symbol')) {
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${sym.getAttribute('viewBox')}" width="72" height="${sym.id[0] === 'f' ? 48 : 72}">${sym.innerHTML}</svg>`);
   ART[sym.id] = img;
 }
+const banner = new Image();
+banner.onload = () => { if (state) drawPanel(model()); };
+banner.src = 'banner.svg';
 function art(g, id, x, y, w, h = w) { if (ART[id].complete) g.drawImage(ART[id], x, y, w, h); }
 function clear(p, colour = '#0b1020') { p.g.fillStyle = colour; p.g.fillRect(0, 0, p.w, p.h); p.g.textAlign = 'left'; p.g.globalAlpha = 1; }
 
@@ -444,8 +453,10 @@ function drawPanel(m) {
   board.visible = !splash;
   placeDisplays();
   clear(panel, '#141b33');
+  let top = 0;
+  if (splash && !howTo && banner.complete) { g.drawImage(banner, 0, 0, panel.w, panel.w / 3); top = panel.w / 3; }
   g.fillStyle = '#fff'; g.font = 'bold 46px system-ui';
-  let y = wrap(g, 'Recursive: The Takeover', 32, 66, 960, 54) + 4;
+  let y = wrap(g, 'Recursive: The Takeover', 32, top + 66, 960, 54) + 4;
   const text = (line, size = 30, colour = '#e8ecf8') => { g.fillStyle = colour; g.font = `${size}px system-ui`; y = wrap(g, line, 32, y, 960, size * 1.3); };
   // Buttons flow left to right, as they do on the page.
   const buttons = list => {
@@ -503,6 +514,65 @@ function drawPanel(m) {
 
 // ---- side panel
 function el(tag, text, attrs = {}) { const e = document.createElement(tag); e.textContent = text; Object.assign(e, attrs); return e; }
+// The top of the side menu: whose turn it is, how tense the world is, and what you hold.
+function drawStatus() {
+  const s = state, p = s.players[s.turn], mine = s.mine.includes(s.turn), out = [];
+  const pips = (n, of) => Array.from({length:of}, (_, k) => el('i', '', {className:k < n ? 'on' : ''}));
+  const shown = s.phase === 'over' ? s.winner : s.turn;
+  const turn = el('div', '', {className:'turn'}), who = el('div', '');
+  turn.style.setProperty('--seat', s.players[shown].color);
+  who.append(el('small', s.phase === 'over' ? 'Winner' : s.phase === 'contain' ? 'Containment' : mine ? 'Your turn' : 'Now playing'),
+    el('b', label(s.players[s.phase === 'contain' ? s.contain.leader : shown])));
+  turn.append(flag(s.phase === 'contain' ? s.contain.leader : shown), who);
+  if (mine && s.phase === 'action') {
+    const left = el('span', '', {className:'pips', role:'img', ariaLabel:`${s.actions} actions left`, title:`${s.actions} actions left`});
+    left.append(...pips(s.actions, 3)); turn.append(left);
+  }
+  const meta = el('div', '', {className:'meta'}), bar = el('span', '', {className:'bar'});
+  bar.append(...pips(s.tension, 10));
+  meta.append(el('span', `Round ${s.round}`), bar, el('span', s.war ? 'WAR' : `Tension ${s.tension}/10`));
+  out.push(turn, meta);
+  const seat = incomeSeat();
+  if (seat !== undefined) {
+    const res = el('div', '', {className:'res'});
+    res.append(...RES.map((r, k) => {
+      const box = el('div', '');
+      box.append(el('b', String(s.players[seat][r])), icon(r), el('small', `+${s.income[seat][k]} a turn`));
+      return box;
+    }));
+    out.push(res);
+  }
+  const notice = t => out.push(el('div', t, {className:'notice'})), hint = t => out.push(el('div', t, {className:'hint'}));
+  if (s.war) notice('War: income is halved, and Attack takes a neighbouring region outright.');
+  else if (s.tension >= 10) notice('War starts next round.');
+  if (s.phase === 'over') notice(`${label(s.players[s.winner])} wins!`);
+  else if (s.phase === 'contain') {
+    notice(`${label(s.players[s.contain.leader])} reached self-improvement. At most one rival can bail.`);
+    const voter = s.contain.waiting.find(i => s.mine.includes(i));
+    hint(voter === undefined ? 'Waiting for the other players to choose…' : `${label(s.players[voter])}: choose in secret.`);
+  } else if (!s.mine.length) hint('You are watching. Use Options to take a country.');
+  else if (!mine) hint(`Waiting for ${label(p)}…`);
+  else if (picking) hint(`${NAMES[picking]}: choose a target${s.options.find(o => o.action === picking).targets.some(t => typeof t.target === 'string') ? ', here or on the map' : ''}.`);
+  else hint(targetsOf('invest').length || targetsOf('resist').length ? 'Choose an action, or click a dashed region on the map.' : 'Choose an action or end your turn.');
+  $('status').replaceChildren(...out);
+}
+// One row per action: its name, then what it costs.
+function drawActions(list) {
+  const rows = [];
+  let group;
+  // Keep each group together, with End turn (no group) last.
+  const order = ['Territory', 'Grow', 'Rivals', undefined];
+  for (const b of [...list].sort((a, z) => order.indexOf(a.group) - order.indexOf(z.group))) {
+    if (b.group && b.group !== group) rows.push(el('h2', group = b.group));
+    const e = asButton({...b, text:''});
+    e.className = b.primary ? 'primary' : '';
+    const parts = [el('span', b.text, {className:'name'})];
+    if (b.flag !== undefined) parts.unshift(flag(b.flag));
+    e.prepend(...parts);
+    rows.push(e);
+  }
+  $('buttons').replaceChildren(...rows);
+}
 // Countries to choose from, as flag tiles under one heading.
 function seatGrid(list) {
   const grid = el('div', '', {className:'seats'});
@@ -551,8 +621,8 @@ function render() {
   // Someone arriving at a game in progress without a seat sees the main screen first.
   else if (!greeted) { greeted = true; if (!state.mine.length) menuOpen = true; }
   const m = model();
-  $('status').replaceChildren(...(state.lobby ? [] : m.lines.map(l => el('div', l))));
-  $('buttons').replaceChildren(...(state.lobby ? [] : m.buttons.filter(b => !b.menu).map(asButton)));
+  if (state.lobby) { $('status').replaceChildren(); $('buttons').replaceChildren(); }
+  else { drawStatus(); drawActions(m.buttons.filter(b => !b.menu)); }
   $('log').replaceChildren();
   if (state.lobby) { $('map').replaceChildren(); $('track').replaceChildren(); $('income').replaceChildren(); }
   else {
