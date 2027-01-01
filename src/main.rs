@@ -12,7 +12,7 @@ use tower_http::services::ServeDir;
 
 /// One game and the people in it.
 #[derive(Default)]
-struct Room { seats: [Option<String>; 6], game: Option<Game>, connected: usize, empty_since: Option<Instant> }
+struct Room { seats: [Option<String>; game::N], game: Option<Game>, connected: usize, empty_since: Option<Instant> }
 
 /// Games by invite code. Memory is bounded: empty games expire and the count is capped.
 type Rooms = HashMap<String, Room>;
@@ -61,13 +61,13 @@ impl Room {
         let seated = self.seats.iter().any(|s| s.as_deref() == Some(token));
         match msg {
             // Seats can be taken in the lobby, or from the AI while a game is running.
-            Msg::Claim { seat } if seat < 6 && self.seats[seat].is_none() => {
+            Msg::Claim { seat } if seat < game::N && self.seats[seat].is_none() => {
                 if self.game.as_mut().map_or(true, |g| g.set_human(seat, true)) { self.seats[seat] = Some(token.into()); }
             }
             Msg::Release { seat } if self.mine(token, seat) => {
                 if self.game.as_mut().map_or(true, |g| g.set_human(seat, false)) { self.seats[seat] = None; }
             }
-            // With nobody seated anyone may start, to watch six AI players.
+            // With nobody seated anyone may start, to watch five AI players.
             Msg::Start if self.game.is_none() && (seated || self.seats.iter().all(Option::is_none)) => {
                 let humans = std::array::from_fn(|i| self.seats[i].is_some());
                 self.game = Some(Game::new(humans, rand::random()));
@@ -88,7 +88,7 @@ impl Room {
 
     /// What one client may see. Cyber attack bids are never sent before they are all revealed.
     fn view(&self, token: &str) -> Value {
-        let mine: Vec<usize> = (0..6).filter(|&i| self.mine(token, i)).collect();
+        let mine: Vec<usize> = (0..game::N).filter(|&i| self.mine(token, i)).collect();
         let taken: Vec<bool> = self.seats.iter().map(Option::is_some).collect();
         let Some(g) = &self.game else { return json!({"lobby": true, "mine": mine, "taken": taken, "people": self.connected}) };
         let (phase, contain, winner) = match &g.phase {
@@ -110,7 +110,7 @@ impl Room {
         }
         json!({"lobby": false, "mine": mine, "taken": taken, "people": self.connected, "phase": phase, "contain": contain, "winner": winner, "options": options,
             "round": g.round, "top": TOP, "turn": g.turn, "actions": g.actions, "tension": g.tension, "war": g.war,
-            "income": (0..6).map(|i| g.income(i)).collect::<Vec<_>>(), "prices": (0..TOP).map(game::research_price).collect::<Vec<_>>(), "bonus": (0..=TOP).map(game::money_bonus).collect::<Vec<_>>(),
+            "income": (0..game::N).map(|i| g.income(i)).collect::<Vec<_>>(), "prices": (0..TOP).map(game::research_price).collect::<Vec<_>>(), "bonus": (0..=TOP).map(game::money_bonus).collect::<Vec<_>>(),
             "regions": g.regions, "players": g.players, "card": g.card, "productivity": g.productivity, "links": LINKS, "log": g.log})
     }
 }

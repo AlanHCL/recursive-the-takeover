@@ -2,7 +2,7 @@
 
 Jan 1, 2027
 
-Six countries race to a self-improving AI. This is the rule book for the board game, and the web and headset versions follow it.
+Five countries race to a self-improving AI. This is the rule book for the board game, and the web and headset versions follow it.
 
 ## Goal
 
@@ -12,7 +12,7 @@ There is no round limit.
 
 ## Players
 
-There are always six countries. Any country without a person is played by the AI rule book, and is openly labelled as AI.
+There are always five countries. Any country without a person is played by the AI rule book, and is openly labelled as AI.
 
 | Country | Home region |
 | --- | --- |
@@ -20,12 +20,11 @@ There are always six countries. Any country without a person is played by the AI
 | Europe | West Europe |
 | China | China |
 | India | India |
-| Gulf States | Gulf |
 | Brazil | Brazil |
 
 ## Setup
 
-- Each country holds its home region. The other 17 regions are neutral.
+- Each country holds its home region. The other 18 regions are neutral.
 - Each country starts with 1 money, 1 chip and 1 talent, and stands at step 0.
 - Tension starts at 0.
 
@@ -54,7 +53,7 @@ There is no base income. You get only what your regions, buildings and track pos
 1. Collect your income.
 2. Take up to three actions. You may end your turn early.
 
-Countries take turns in the order in the table above. After all six, the round ends.
+Countries take turns in the order in the table above. After all five, the round ends.
 
 ## Actions
 
@@ -180,7 +179,7 @@ These come from 5,000 simulated games between AI players only, so people may pla
 
 - Games are long: a typical one takes about 23 rounds, well over the hour we want.
 - War is meant to be rare, but it happens in about 9 games in 10.
-- The countries are uneven: Brazil wins about 6 games in 10 and India about 1 in 100.
+- The countries are uneven: in AI-only games Brazil wins far more often than Europe or India.
 
 ## Ideas not in the game yet
 

@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const TOP: i32 = 10;
+/// How many countries play.
+pub const N: usize = 5;
 /// The most a rival can bid in a cyber attack, and how many bid points it takes to knock one step off.
 pub const BID_MAX: i32 = 4;
 const PER_STEP: i32 = 4;
@@ -26,9 +28,9 @@ const REGIONS: [(&str, &str, i32, i32, &str); 23] = [
 ];
 pub const LINKS: &str = "can-usw can-use usw-use usw-mex use-mex mex-and and-bra use-uk can-uk bra-waf uk-weu uk-nor nor-eeu weu-eeu weu-naf eeu-rus eeu-cas eeu-gul naf-waf naf-gul waf-saf saf-gul gul-cas gul-ind rus-cas rus-chn rus-kor cas-chn cas-ind ind-chn ind-sea chn-kor chn-twn chn-sea kor-jpn jpn-twn twn-sea sea-aus jpn-usw";
 /// country, home, colour
-const SEATS: [(&str, &str, &str); 6] = [
+const SEATS: [(&str, &str, &str); N] = [
     ("America", "usw", "#4f8cff"), ("Europe", "weu", "#b57bff"), ("China", "chn", "#ff5d5d"),
-    ("India", "ind", "#ff9f40"), ("Gulf States", "gul", "#3ecf8e"), ("Brazil", "bra", "#f4d35e"),
+    ("India", "ind", "#ff9f40"), ("Brazil", "bra", "#f4d35e"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -42,7 +44,7 @@ pub const ACTIONS: [Action; 11] = [Action::Invest, Action::University, Action::F
 pub enum Target { None, Seat(usize), Region(String) }
 
 #[derive(Serialize)]
-pub struct Region { pub id: &'static str, pub name: &'static str, pub x: i32, pub y: i32, pub kind: &'static str, pub owner: Option<usize>, pub dep: [i32; 6], pub stability: i32, pub universities: i32, pub fabs: i32, pub markets: i32, pub fortified: i32 }
+pub struct Region { pub id: &'static str, pub name: &'static str, pub x: i32, pub y: i32, pub kind: &'static str, pub owner: Option<usize>, pub dep: [i32; N], pub stability: i32, pub universities: i32, pub fabs: i32, pub markets: i32, pub fortified: i32 }
 
 #[derive(Serialize)]
 pub struct Player { pub country: &'static str, pub home: &'static str, pub color: &'static str, pub human: bool, pub progress: i32, pub money: i32, pub compute: i32, pub talent: i32, pub out: bool }
@@ -103,13 +105,13 @@ const ENOUGH: i32 = 6;
 const WEAK: usize = 3;
 
 impl Game {
-    pub fn new(humans: [bool; 6], seed: u64) -> Game {
-        let regions = REGIONS.iter().map(|&(id, name, x, y, kind)| Region { id, name, x, y, kind, owner: None, dep: [0; 6], stability: 3, universities: 0, fabs: 0, markets: 0, fortified: 0 }).collect();
+    pub fn new(humans: [bool; N], seed: u64) -> Game {
+        let regions = REGIONS.iter().map(|&(id, name, x, y, kind)| Region { id, name, x, y, kind, owner: None, dep: [0; N], stability: 3, universities: 0, fabs: 0, markets: 0, fortified: 0 }).collect();
         let players = SEATS.iter().enumerate().map(|(i, &(country, home, color))| Player {
             country, home, color, human: humans[i], progress: 0, money: 1, compute: 1, talent: 1, out: false,
         }).collect();
         let mut g = Game { regions, players, round: 1, turn: 0, actions: 3, researched: 0, attacked: false, tension: 0, war: false, taken: false, phase: Phase::Action, log: vec![], card: None, productivity: 0, triggered: 0, rng: StdRng::seed_from_u64(seed) };
-        for i in 0..6 { let r = g.idx(g.players[i].home); g.regions[r].owner = Some(i); }
+        for i in 0..N { let r = g.idx(g.players[i].home); g.regions[r].owner = Some(i); }
         g.refresh();
         g.say("Round 1.");
         g.start_turn();
@@ -152,7 +154,7 @@ impl Game {
     pub fn targets(&self, a: Action) -> Vec<Target> {
         let me = self.turn;
         let p = &self.players[me];
-        let rivals = || (0..6).filter(move |&j| j != me && !self.players[j].out);
+        let rivals = || (0..N).filter(move |&j| j != me && !self.players[j].out);
         let ids = |f: &dyn Fn(&Region) -> bool| self.regions.iter().filter(|r| f(r)).map(|r| Target::Region(r.id.into())).collect::<Vec<_>>();
         let list = match a {
             Action::Invest => ids(&|r| self.near(me, r) && r.owner != Some(me)),
@@ -171,7 +173,7 @@ impl Game {
     fn take(&mut self, r: usize, i: usize) {
         let old = self.regions[r].owner;
         self.regions[r].owner = Some(i);
-        self.regions[r].dep = [0; 6];
+        self.regions[r].dep = [0; N];
         self.regions[r].fortified = 0;
         self.say(format!("{} takes {}.", self.name(i), self.regions[r].name));
         if let Some(o) = old {
@@ -284,11 +286,11 @@ impl Game {
     pub fn end_turn(&mut self) {
         if !matches!(self.phase, Phase::Action) { return; }
         // With no round limit, being the only one left also ends the game.
-        let mut alive = (0..6).filter(|&i| !self.players[i].out);
+        let mut alive = (0..N).filter(|&i| !self.players[i].out);
         if let (Some(last), None) = (alive.next(), alive.next()) { return self.finish(last, "nobody else is left"); }
         loop {
             self.turn += 1;
-            if self.turn == 6 {
+            if self.turn == N {
                 self.end_round();
                 if matches!(self.phase, Phase::Over(_)) { return; }
                 self.turn = 0;
@@ -299,7 +301,7 @@ impl Game {
     }
 
     fn end_round(&mut self) {
-        let alive: Vec<usize> = (0..6).filter(|&i| !self.players[i].out).collect();
+        let alive: Vec<usize> = (0..N).filter(|&i| !self.players[i].out).collect();
         let lead = alive.iter().map(|&i| self.players[i].progress).max().unwrap_or(0);
         let was = self.tension;
         let fighting = self.war;
@@ -381,7 +383,7 @@ impl Game {
     }
 
     fn start_containment(&mut self, leader: usize) {
-        let rivals: Vec<usize> = (0..6).filter(|&i| i != leader && !self.players[i].out).collect();
+        let rivals: Vec<usize> = (0..N).filter(|&i| i != leader && !self.players[i].out).collect();
         self.triggered += 1;
         self.say(format!("{} reaches self-improvement. Cyber attack!", self.name(leader)));
         if rivals.is_empty() { return self.finish(leader, "nobody is left to contain it"); }
@@ -401,7 +403,7 @@ impl Game {
 
     /// Humans bid first, in any order. Returns false if this seat cannot make that bid.
     pub fn bid(&mut self, seat: usize, bid: i32) -> bool {
-        if seat >= 6 || bid < 0 || bid > self.max_bid(seat) { return false; }
+        if seat >= N || bid < 0 || bid > self.max_bid(seat) { return false; }
         let Phase::Contain(c) = &mut self.phase else { return false };
         if !c.rivals.contains(&seat) || !self.players[seat].human || c.bids.contains_key(&seat) { return false; }
         c.bids.insert(seat, bid);
@@ -477,7 +479,7 @@ impl Game {
         let me = self.turn;
         let home = self.region(self.players[me].home);
         let home_t = Target::Region(home.id.into());
-        if home.owner == Some(me) && (0..6).any(|j| j != me && home.dep[j] + 2 > home.stability) && self.targets(Action::Fortify).contains(&home_t) {
+        if home.owner == Some(me) && (0..N).any(|j| j != me && home.dep[j] + 2 > home.stability) && self.targets(Action::Fortify).contains(&home_t) {
             self.act(Action::Fortify, home_t);
             return;
         }
@@ -557,10 +559,10 @@ mod tests {
     #[test]
     fn ai_games_always_finish() {
         let (n, mut reached, mut wars, mut steps) = (5000, 0, 0, 0);
-        let (mut first, mut failed, mut wins, mut attacks) = (0, 0, [0; 6], 0);
+        let (mut first, mut failed, mut wins, mut attacks) = (0, 0, [0; N], 0);
         let mut lengths = vec![];
         for seed in 0..n {
-            let mut g = Game::new([false; 6], seed);
+            let mut g = Game::new([false; N], seed);
             let mut war = false;
             let mut at = 0;
             let last;
@@ -578,15 +580,15 @@ mod tests {
         }
         let mut sorted = lengths.clone(); sorted.sort();
         println!("rounds to finish: median {}, 90th percentile {}, longest {}", sorted[sorted.len() / 2], sorted[sorted.len() * 9 / 10], sorted[sorted.len() - 1]);
-        println!("games {n}: breakthrough in {reached}, war in {wars}, average final step {:.1}", steps as f64 / (n * 6) as f64);
+        println!("games {n}: breakthrough in {reached}, war in {wars}, average final step {:.1}", steps as f64 / (n * N as u64) as f64);
         println!("cyber attacks per game {:.2}", f64::from(attacks) / n as f64);
         println!("first breakthrough round {:.1}, leader won by a failed attack {failed}, wins by seat {wins:?}", f64::from(first) / f64::from(reached.max(1)));
     }
 
     #[test]
     fn every_four_points_bid_knock_a_step_off_the_leader() {
-        for (bids, steps) in [([3, 0, 0, 0, 0], 0), ([2, 2, 0, 0, 0], 1), ([2, 3, 1, 0, 1], 1), ([4, 4, 4, 4, 4], 5)] {
-            let mut g = Game::new([true; 6], 1);
+        for (bids, steps) in [([3, 0, 0, 0], 0), ([2, 2, 0, 0], 1), ([2, 3, 1, 1], 1), ([4, 4, 4, 4], 4)] {
+            let mut g = Game::new([true; N], 1);
             g.players[0].progress = 9;
             g.players[0].compute = research_price(9);
             g.players[0].talent = research_price(9);
@@ -604,16 +606,16 @@ mod tests {
     #[test]
     fn the_event_card_lists_what_changed() {
         for seed in 0..40 {
-            let mut g = Game::new([true; 6], seed);
+            let mut g = Game::new([true; N], seed);
             assert!(g.card.is_none());
-            for _ in 0..6 { g.end_turn(); }
+            for _ in 0..N { g.end_turn(); }
             let card = g.card.as_ref().expect("drawn at the end of the round");
             assert_eq!(card.round, 1);
             let said = |i, what| card.changes.iter().any(|c| c.seat == Some(i) && c.what == what);
             match card.title {
                 "Productivity increase" => assert_eq!(g.productivity, 1),
-                "Chip embargo" => assert!((0..6).all(|i| said(i, "compute"))),
-                "Breakthrough" => assert!((0..6).all(|i| said(i, "step")), "all six are level, so all move"),
+                "Chip embargo" => assert!((0..N).all(|i| said(i, "compute"))),
+                "Breakthrough" => assert!((0..N).all(|i| said(i, "step")), "all are level, so all move"),
                 _ => {}
             }
         }
@@ -622,18 +624,18 @@ mod tests {
     #[test]
     fn catching_up_is_listed_apart_from_the_event() {
         for seed in 0..40 {
-            let mut g = Game::new([true; 6], seed);
+            let mut g = Game::new([true; N], seed);
             g.players[0].progress = 3;
-            for _ in 0..6 { g.end_turn(); }
+            for _ in 0..N { g.end_turn(); }
             let card = g.card.as_ref().unwrap();
-            assert_eq!(card.copied, [1, 2, 3, 4, 5]);
+            assert_eq!(card.copied, [1, 2, 3, 4]);
             if card.title == "Productivity increase" { assert!(card.changes.iter().all(|c| c.what != "step")); }
         }
     }
 
     #[test]
     fn a_productivity_increase_makes_every_market_pay_more_for_good() {
-        let mut g = Game::new([true; 6], 1);
+        let mut g = Game::new([true; N], 1);
         let (r, home) = (g.idx("use"), g.idx("usw"));
         g.regions[r].owner = Some(0);
         g.regions[home].markets = 1;
@@ -645,7 +647,7 @@ mod tests {
 
     #[test]
     fn war_does_not_halve_the_track_bonus() {
-        let mut g = Game::new([true; 6], 1);
+        let mut g = Game::new([true; N], 1);
         g.players[0].progress = 9;
         g.war = true;
         assert_eq!(g.income(0).0, money_bonus(9), "the home's 1 money halves to nothing, the bonus stays");
@@ -653,7 +655,7 @@ mod tests {
 
     #[test]
     fn an_ai_builds_at_home_and_then_outwards() {
-        let mut g = Game::new([false; 6], 1);
+        let mut g = Game::new([false; N], 1);
         g.players[0].money = 100;
         for id in ["use", "uk"] { let r = g.idx(id); g.regions[r].owner = Some(0); }
         for id in ["usw", "use", "uk"] {
@@ -665,7 +667,7 @@ mod tests {
 
     #[test]
     fn an_ai_at_war_finishes_off_a_weak_rival_in_one_turn() {
-        let mut g = Game::new([false; 6], 1);
+        let mut g = Game::new([false; N], 1);
         for id in ["use", "can", "mex"] { let r = g.idx(id); g.regions[r].owner = Some(0); }
         for id in ["uk", "and"] { let r = g.idx(id); g.regions[r].owner = Some(1); }
         let r = g.idx("weu"); g.regions[r].owner = None;
@@ -679,31 +681,31 @@ mod tests {
     #[test]
     fn tension_pushed_to_ten_starts_a_war() {
         for seed in 0..40 {
-            let mut g = Game::new([true; 6], seed);
+            let mut g = Game::new([true; N], seed);
             g.tension = 10;
-            for _ in 0..6 { g.end_turn(); }
+            for _ in 0..N { g.end_turn(); }
             assert!(g.war, "seed {seed}");
         }
     }
 
     #[test]
     fn a_war_goes_on_until_a_round_with_nothing_taken() {
-        let mut g = Game::new([true; 6], 1);
+        let mut g = Game::new([true; N], 1);
         g.tension = 10;
-        for _ in 0..6 { g.end_turn(); }
+        for _ in 0..N { g.end_turn(); }
         g.players[0].money = 2;
         g.players[0].talent = 1;
         assert!(g.act(Action::Attack, Target::Region("use".into())));
-        for _ in 0..6 { g.end_turn(); }
+        for _ in 0..N { g.end_turn(); }
         assert!(g.war, "something was taken, so it goes on");
-        for _ in 0..6 { g.end_turn(); }
+        for _ in 0..N { g.end_turn(); }
         assert!(!g.war, "a quiet round ends it");
         assert!((4..=8).contains(&g.tension), "6, then that round's event");
     }
 
     #[test]
     fn a_spy_steals_the_chosen_resource() {
-        let mut g = Game::new([true; 6], 1);
+        let mut g = Game::new([true; N], 1);
         g.players[0].money = 4;
         g.players[1].compute = 3;
         g.players[1].talent = 1;
@@ -718,7 +720,7 @@ mod tests {
     #[test]
     fn a_region_holds_one_building_which_adds_income() {
         for (build, gain) in [(Action::Market, (1, 0, 0)), (Action::Fab, (0, 1, 0)), (Action::University, (0, 0, 1))] {
-            let mut g = Game::new([true; 6], 1);
+            let mut g = Game::new([true; N], 1);
             g.players[0].money = 10;
             let (m, c, t) = g.income(0);
             let home = || Target::Region("usw".into());
@@ -732,7 +734,7 @@ mod tests {
 
     #[test]
     fn loyalty_can_be_raised_and_the_track_pays_money() {
-        let mut g = Game::new([true; 6], 1);
+        let mut g = Game::new([true; N], 1);
         let r = g.idx("usw");
         g.players[0].money = 9;
         let before = g.regions[r].stability;
@@ -748,7 +750,7 @@ mod tests {
 
     #[test]
     fn illegal_moves_are_refused() {
-        let mut g = Game::new([true; 6], 1);
+        let mut g = Game::new([true; N], 1);
         assert!(!g.act(Action::Invest, Target::Region("aus".into())));
         assert!(!g.act(Action::Attack, Target::Region("use".into())));
         assert!(!g.bid(1, 0));
