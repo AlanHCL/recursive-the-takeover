@@ -132,6 +132,24 @@ function adds(r) {
   return g;
 }
 const RES = ['money', 'compute', 'talent'];
+// The links that cross water. The number bends the line to one side, to keep it clear of tiles and land.
+const SEA = {'can-uk':-.22, 'use-uk':.12, 'bra-waf':.25, 'uk-nor':-.25, 'uk-weu':.25, 'weu-naf':.25,
+  'chn-twn':-.25, 'kor-jpn':-.3, 'jpn-twn':.2, 'twn-sea':.15, 'sea-aus':.2, 'jpn-usw':0};
+function seaRoutes(at) {
+  const by = Object.fromEntries(state.regions.map(r => [r.id, r]));
+  const line = d => svg('path', {d, class:'route'});
+  return state.links.split(' ').filter(l => l in SEA).flatMap(l => {
+    const [a, b] = l.split('-').map(id => by[id]), [x1, y1] = at(a), [x2, y2] = at(b);
+    // Across the Pacific the route leaves one edge of the map and comes back on the other.
+    if (Math.abs(x2 - x1) > 620) return [[x1, y1, x2], [x2, y2, x1]].flatMap(([x, y, other]) => {
+      const left = x < other, edge = left ? 0 : 1240, name = left ? by[a.x < b.x ? b.id : a.id].name : by[a.x < b.x ? a.id : b.id].name;
+      return [line(`M${x} ${y} Q${x + (left ? -20 : 20)} ${y + 90} ${edge} ${y + 100}`),
+        svg('text', {x:edge + (left ? 6 : -6), y:y + 122, class:'route-name', 'text-anchor':left ? 'start' : 'end'}, `to ${name}`)];
+    });
+    const bend = SEA[l];
+    return [line(`M${x1} ${y1} Q${(x1 + x2) / 2 - (y2 - y1) * bend} ${(y1 + y2) / 2 + (x2 - x1) * bend} ${x2} ${y2}`)];
+  });
+}
 function drawMap() {
   const at = r => [r.x * 12.4 - 36, r.y * 10 - 34];
   const targets = clickable();
@@ -157,7 +175,7 @@ function drawMap() {
     return tile;
   });
   const map = svg('svg', {viewBox:'0 0 1240 765'});
-  map.append(svg('path', {d:LAND, class:'land'}), ...tiles);
+  map.append(svg('path', {d:LAND, class:'land'}), ...seaRoutes(at), ...tiles);
   $('map').replaceChildren(map);
   return map;
 }
