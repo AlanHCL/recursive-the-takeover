@@ -518,79 +518,151 @@ function placeDisplay(name, mesh) {
 const panelName = () => $('splash').hidden ? 'panel' : 'splash';
 function placeDisplays() { placeDisplay('track', track.mesh); placeDisplay('news', news.mesh); placeDisplay(panelName(), panel.mesh); }
 placeDisplays();
+// The panel is the web page's side menu (and start screen), drawn on a canvas.
+function box(x, y, w, h, fill, stroke, r = 12) {
+  const g = panel.g;
+  g.beginPath(); g.roundRect(x, y, w, h, r);
+  if (fill) { g.fillStyle = fill; g.fill(); }
+  if (stroke) { g.strokeStyle = stroke; g.lineWidth = 2; g.stroke(); }
+}
+// One line of text; `align` says which part of it sits at x.
+function write(words, x, y, size, colour = '#e8ecf8', align = 'left', weight = '', width) {
+  const g = panel.g;
+  g.fillStyle = colour; g.font = `${weight} ${size}px system-ui`; g.textAlign = align; g.fillText(words, x, y, width); g.textAlign = 'left';
+}
+const press = (x, y, w, h, fn) => hits.push({x, y, w, h, fn});
+// A button with its words in the middle.
+function plain(b, x, y, w, h = 58) {
+  box(x, y, w, h, b.hl ? '#4f6bd8' : '#1e2a55', b.hl ? '#6f88ee' : '#2f3e74');
+  write(b.text, x + w / 2, y + h / 2 + 9, 26, b.on ? '#fff' : '#66709a', 'center', b.hl ? 'bold' : '', w - 24);
+  if (b.on) press(x, y, w, h, b.fn);
+}
+// A full-width action: flag and name on the left, cost on the right.
+function actionRow(b, x, y, w, h) {
+  const g = panel.g, mid = y + h / 2 + 9;
+  if (b.primary) return plain({...b, hl:true}, x, y, w, h);
+  g.globalAlpha = b.on ? 1 : .38;
+  box(x, y, w, h, b.on ? '#1e2a55' : null, '#2f3e74', 10);
+  let at = x + 18;
+  if (b.flag !== undefined) { art(g, `f-${b.flag}`, at, y + h / 2 - 13, 39, 26); at += 53; }
+  write(b.text, at, mid, 26);
+  if (b.owner != null) art(g, `f-${b.owner}`, at + g.measureText(b.text).width + 14, y + h / 2 - 13, 39, 26);
+  let end = x + w - 16;
+  for (const [res, n] of spends(b).reverse()) {
+    art(g, `i-${res}`, end - 32, y + h / 2 - 16, 32);
+    write(n, end - 38, mid, 26, '#fff', 'right');
+    end -= 38 + g.measureText(n).width + 22;
+  }
+  g.globalAlpha = 1;
+  if (b.on) press(x, y, w, h, b.fn);
+}
+function drawHowTo(y) {
+  const g = panel.g, start = y;
+  // Two columns, so that all of it fits on the panel.
+  let column = 0;
+  for (const e of document.querySelectorAll('.how h3, .how p, .how li, .how tr')) {
+    const head = e.tagName === 'H3';
+    // A new column starts at a heading, once the first is full enough.
+    if (head && !column && y > 700) { column = 1; y = start; }
+    const words = e.tagName === 'TR' ? [...e.children].map(c => c.textContent).join('   ') : `${e.tagName === 'LI' ? '• ' : ''}${e.textContent}`;
+    if (head) y += 10;
+    g.fillStyle = head ? '#8fa6e8' : '#e8ecf8'; g.font = `${head ? 'bold ' : ''}20px system-ui`;
+    y = wrap(g, words, 32 + column * 490, y, 460, 25);
+  }
+}
+function drawStart(m) {
+  const g = panel.g, toggle = {text:howTo ? 'Hide how to play' : 'How to play', on:true, fn:() => { howTo = !howTo; drawPanel(m); }};
+  if (howTo) {
+    write('How to play', 32, 70, 44, '#fff', 'left', 'bold');
+    plain(toggle, 692, 28, 300);
+    return drawHowTo(136);
+  }
+  if (banner.complete) g.drawImage(banner, 0, 0, panel.w, panel.w / 3);
+  write('Recursive', 512, 418, 72, '#e8ecf8', 'center', 'bold');
+  write('T H E   T A K E O V E R', 512, 458, 26, '#8fa6e8', 'center');
+  let y = 482;
+  // Whatever the web start screen offers, the headset offers too.
+  for (const e of $('menu').children) {
+    if (e.tagName === 'H2') { write(e.textContent.toUpperCase(), 512, y + 34, 22, '#9aa6c8', 'center', 'bold'); y += 54; }
+    else if (e.className === 'seats') {
+      [...e.children].forEach((tile, n) => {
+        const x = 32 + (n % 3) * 324, top = y + Math.floor(n / 3) * 150, on = tile.className === 'on', seat = tile.dataset.seat;
+        box(x, top, 312, 138, on ? '#22305f' : '#151e3d', on ? '#7f9bff' : '#27345f');
+        g.globalAlpha = tile.disabled ? .38 : 1;
+        art(g, `f-${seat}`, x + 120, top + 18, 72, 48);
+        write(tile.querySelector('span').textContent, x + 156, top + 99, 28, '#fff', 'center');
+        write(tile.querySelector('small').textContent, x + 156, top + 126, 20, '#b9c8ff', 'center');
+        g.globalAlpha = 1;
+        if (!tile.disabled) press(x, top, 312, 138, () => tile.click());
+      });
+      y += Math.ceil(e.children.length / 3) * 150;
+    } else if (e.tagName === 'BUTTON') {
+      plain({text:e.textContent, on:!e.disabled, hl:e.className === 'on', fn:() => e.click()}, 32, y + 6, 960); y += 72;
+    } else { write(e.textContent, 512, y + 28, 24, '#9aa6c8', 'center', '', 960); y += 46; }
+  }
+  write(`Game ${location.hash.slice(1)}. ${state.people === 1 ? 'Only you are here.' : `${state.people} browsers are here.`}`, 512, y + 34, 22, '#7f8ab0', 'center');
+  plain(toggle, 32, y + 56, 474);
+  plain({text:'Reset layout', on:true, fn:resetLayout}, 518, y + 56, 474);
+  write('Hold the wooden frame to move this screen. Press − or + to change its size.', 512, y + 152, 22, '#9aa6c8', 'center', '', 960);
+}
+function drawMoves(m) {
+  const g = panel.g, status = $('status');
+  const read = q => status.querySelector(q)?.textContent ?? '';
+  // The header strip, with Options in its corner.
+  g.save(); g.beginPath(); g.rect(0, 0, panel.w, 126); g.clip();
+  if (banner.complete) g.drawImage(banner, 0, -100, panel.w, panel.w / 3);
+  g.restore();
+  write('Recursive', 28, 76, 50, '#fff', 'left', 'bold');
+  write('T H E   T A K E O V E R', 30, 108, 18, '#c3d0ff');
+  plain({text:'Options', on:true, fn:() => $('options').click()}, 832, 16, 172, 50);
+  plain({text:'Reset layout', on:true, fn:resetLayout}, 832, 72, 172, 42);
+  // Whose turn it is.
+  const shown = state.phase === 'over' ? state.winner : state.phase === 'contain' ? state.contain.leader : state.turn;
+  box(28, 140, 968, 88, '#1b2550');
+  box(28, 140, 9, 88, state.players[shown].color, null, 4);
+  art(g, `f-${shown}`, 58, 160, 72, 48);
+  write(read('.turn small').toUpperCase(), 152, 174, 20, '#9aa6c8');
+  write(read('.turn b'), 152, 213, 34, '#fff', 'left', 'bold');
+  const pips = status.querySelectorAll('.pips i');
+  pips.forEach((pip, n) => {
+    g.beginPath(); g.arc(968 - (pips.length - 1 - n) * 42, 184, 13, 0, Math.PI * 2);
+    g.lineWidth = 3; g.strokeStyle = g.fillStyle = '#9fb4ff'; g.stroke(); if (pip.className === 'on') g.fill();
+  });
+  // Round and tension.
+  write(`Round ${state.round}`, 32, 266, 24, '#9aa6c8');
+  for (let n = 0; n < 10; n++) box(170 + n * 62, 250, 56, 14, n < state.tension ? '#ff8a5c' : '#26325c', null, 4);
+  write(state.war ? 'WAR' : `Tension ${state.tension}/10`, 992, 266, 24, '#9aa6c8', 'right');
+  let y = 284;
+  const seat = incomeSeat();
+  if (seat !== undefined) {
+    RES.forEach((res, k) => {
+      const x = 28 + k * 328;
+      box(x, y, 312, 78, '#0f1630');
+      write(state.players[seat][res], x + 152, y + 40, 36, '#fff', 'right', 'bold');
+      art(g, `i-${res}`, x + 164, y + 11, 34);
+      write(`+${state.income[seat][k]} a turn`, x + 156, y + 68, 20, '#8fd6a8', 'center');
+    });
+    y += 90;
+  }
+  for (const e of status.querySelectorAll('.notice')) { box(28, y, 968, 40, '#3a1d2a', '#7a3048', 8); write(e.textContent, 512, y + 28, 22, '#fff', 'center', '', 940); y += 48; }
+  for (const e of status.querySelectorAll('.hint')) { write(e.textContent, 32, y + 24, 22, '#9aa6c8', 'left', '', 960); y += 36; }
+  // The moves, in the same groups as the page, with End turn last.
+  const list = grouped(m.buttons.filter(b => !b.menu));
+  const columns = list.length > 13 && !list.some(b => b.group) ? 2 : 1;
+  let group;
+  list.forEach((b, n) => {
+    if (columns === 2) return actionRow(b, 28 + (n % 2) * 490, y + Math.floor(n / 2) * 60, 478, 54);
+    if (b.group && b.group !== group) { group = b.group; write(group.toUpperCase(), 32, y + 28, 19, '#7f8ab0', 'left', 'bold'); y += 36; }
+    if (b.primary) y += 8;
+    actionRow(b, 28, y, 968, b.primary ? 62 : 48); y += b.primary ? 70 : 53;
+  });
+}
 function drawPanel(m) {
-  const splash = !$('splash').hidden, g = panel.g; hits = [];
+  const splash = !$('splash').hidden; hits = [];
   board.visible = !splash;
   placeDisplays();
   clear(panel, '#141b33');
-  let top = 0;
-  if (splash && !howTo && banner.complete) { g.drawImage(banner, 0, 0, panel.w, panel.w / 3); top = panel.w / 3; }
-  g.fillStyle = '#fff'; g.font = 'bold 46px system-ui';
-  let y = wrap(g, 'Recursive: The Takeover', 32, top + 66, 960, 54) + 4;
-  const text = (line, size = 30, colour = '#e8ecf8') => { g.fillStyle = colour; g.font = `${size}px system-ui`; y = wrap(g, line, 32, y, 960, size * 1.3); };
-  // Buttons flow left to right, as they do on the page.
-  const buttons = list => {
-    let x = 32;
-    g.font = '30px system-ui';
-    for (const b of list) {
-      const label = g.measureText(b.text).width, costs = spends(b);
-      const flagged = b.flag === undefined ? 0 : 56, owned = b.owner == null ? 0 : 56;
-      const w = Math.min(960, flagged + owned + label + 44 + costs.reduce((sum, [, n]) => sum + g.measureText(n).width + 46, 0));
-      if (x + w > 992) { x = 32; y += 76; }
-      g.fillStyle = b.hl ? '#4f6bd8' : '#26325c'; g.beginPath(); g.roundRect(x, y - 24, w, 64, 10); g.fill();
-      if (flagged) art(g, `f-${b.flag}`, x + 18, y - 6, 42, 28);
-      g.fillStyle = b.on ? '#fff' : '#66709a'; g.fillText(b.text, x + 22 + flagged, y + 18, w - 40);
-      if (owned) art(g, `f-${b.owner}`, x + 34 + flagged + label, y - 6, 42, 28);
-      let at = x + 22 + flagged + owned + label + 14;
-      g.globalAlpha = b.on ? 1 : .4;
-      for (const [res, n] of costs) {
-        g.fillText(n, at, y + 18); at += g.measureText(n).width + 4;
-        art(g, `i-${res}`, at, y - 9, 34); at += 42;
-      }
-      g.globalAlpha = 1;
-      if (b.on) hits.push({x, y:y - 24, w, h:64, fn:b.fn});
-      x += w + 12;
-    }
-    if (list.length) y += 92;
-  };
-  const toggle = {text:howTo ? 'Hide how to play' : 'How to play', on:true, fn:() => { howTo = !howTo; drawPanel(m); }};
-  if (howTo && splash) {
-    buttons([toggle]);
-    // Two columns, so that all of it fits on the panel.
-    let column = 0;
-    const start = y;
-    for (const e of document.querySelectorAll('.how h3, .how p, .how li, .how tr')) {
-      const head = e.tagName === 'H3';
-      // A new column starts at a heading, once the first is full enough.
-      if (head && !column && y > 760) { column = 1; y = start; }
-      const words = e.tagName === 'TR' ? [...e.children].map(c => c.textContent).join('   ') : `${e.tagName === 'LI' ? '• ' : ''}${e.textContent}`;
-      if (head) y += 10;
-      g.fillStyle = head ? '#8fa6e8' : '#e8ecf8'; g.font = `${head ? 'bold ' : ''}20px system-ui`;
-      y = wrap(g, words, 32 + column * 490, y, 460, 25);
-    }
-  } else if (splash) {
-    text('Hold the wooden frame to move this screen, and press − or + on it to change its size.', 24, '#9aa6c8'); y += 20;
-    // Whatever the web splash screen offers, the headset offers too.
-    let row = [];
-    const asHit = e => ({text:e.querySelector('span:not(.cost)')?.textContent ?? e.textContent, flag:e.dataset.seat,
-      on:!e.disabled, hl:e.className === 'on', fn:() => e.click()});
-    for (const e of $('menu').children) {
-      if (e.tagName === 'BUTTON') row.push(asHit(e));
-      else if (e.className === 'seats') { buttons(row); row = []; buttons([...e.children].map(asHit)); }
-      else { buttons(row); row = []; text(e.textContent); y += 24; }
-    }
-    buttons(row);
-    text(`Game ${location.hash.slice(1)}. ${state.people === 1 ? 'Only you are here.' : `${state.people} browsers are here.`}`, 26, '#9aa6c8');
-    y += 24; buttons([toggle, {text:'Reset layout', on:true, fn:resetLayout}]);
-  } else {
-    for (const line of m.lines) text(line);
-    y += 24;
-    buttons(m.buttons.filter(b => !b.menu));
-    buttons([{text:'Options', on:true, fn:() => $('options').click()}]);
-    text('Hold a wooden edge to move the table or a screen. Press − or + in the wood to change its size, or hold with both hands and pull apart.', 24, '#9aa6c8');
-    y += 24;
-    buttons([{text:'Reset layout', on:true, fn:resetLayout}]);
-  }
+  if (splash) drawStart(m); else drawMoves(m);
   panel.tex.needsUpdate = true;
 }
 
@@ -638,13 +710,14 @@ function drawStatus() {
   else hint(targetsOf('invest').length ? 'Choose an action, or click a dashed region on the map.' : 'Choose an action or end your turn.');
   $('status').replaceChildren(...out);
 }
+// Keeps each group together, with End turn (no group) last.
+const ORDER = ['Territory', 'Grow', 'Rivals', undefined];
+function grouped(list) { return [...list].sort((a, z) => ORDER.indexOf(a.group) - ORDER.indexOf(z.group)); }
 // One row per action: its name, then what it costs.
 function drawActions(list) {
   const rows = [];
   let group;
-  // Keep each group together, with End turn (no group) last.
-  const order = ['Territory', 'Grow', 'Rivals', undefined];
-  for (const b of [...list].sort((a, z) => order.indexOf(a.group) - order.indexOf(z.group))) {
+  for (const b of grouped(list)) {
     if (b.group && b.group !== group) rows.push(el('h2', group = b.group));
     const e = asButton({...b, text:''});
     e.className = b.primary ? 'primary' : '';
