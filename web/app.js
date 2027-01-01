@@ -491,7 +491,18 @@ function drawPanel(m) {
   const toggle = {text:howTo ? 'Hide how to play' : 'How to play', on:true, fn:() => { howTo = !howTo; drawPanel(m); }};
   if (howTo && splash) {
     buttons([toggle]);
-    for (const p of document.querySelectorAll('details p')) { text(p.innerText || p.textContent, 22); y += 6; }
+    // Two columns, so that all of it fits on the panel.
+    let column = 0;
+    const start = y;
+    for (const e of document.querySelectorAll('.how h3, .how p, .how li, .how tr')) {
+      const head = e.tagName === 'H3';
+      // A new column starts at a heading, once the first is full enough.
+      if (head && !column && y > 760) { column = 1; y = start; }
+      const words = e.tagName === 'TR' ? [...e.children].map(c => c.textContent).join('   ') : `${e.tagName === 'LI' ? '• ' : ''}${e.textContent}`;
+      if (head) y += 10;
+      g.fillStyle = head ? '#8fa6e8' : '#e8ecf8'; g.font = `${head ? 'bold ' : ''}20px system-ui`;
+      y = wrap(g, words, 32 + column * 490, y, 460, 25);
+    }
   } else if (splash) {
     text('Hold the wooden frame to move this screen, and press − or + on it to change its size.', 24, '#9aa6c8'); y += 20;
     // Whatever the web splash screen offers, the headset offers too.
