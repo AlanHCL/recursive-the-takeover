@@ -76,6 +76,8 @@ pub struct Game {
     pub phase: Phase,
     pub log: Vec<String>,
     pub card: Option<Card>,
+    /// Extra money every market pays a turn: one for each Productivity increase drawn so far.
+    pub productivity: i32,
     pub triggered: u32,
     rng: StdRng,
 }
@@ -101,7 +103,7 @@ impl Game {
         let players = SEATS.iter().enumerate().map(|(i, &(country, home, color))| Player {
             country, home, color, human: humans[i], progress: 0, money: 1, compute: 1, talent: 1, out: false,
         }).collect();
-        let mut g = Game { regions, players, round: 1, turn: 0, actions: 3, researched: 0, tension: 0, war: false, taken: false, phase: Phase::Action, log: vec![], card: None, triggered: 0, rng: StdRng::seed_from_u64(seed) };
+        let mut g = Game { regions, players, round: 1, turn: 0, actions: 3, researched: 0, tension: 0, war: false, taken: false, phase: Phase::Action, log: vec![], card: None, productivity: 0, triggered: 0, rng: StdRng::seed_from_u64(seed) };
         for i in 0..6 { let r = g.idx(g.players[i].home); g.regions[r].owner = Some(i); }
         g.refresh();
         g.say("Round 1.");
@@ -258,14 +260,19 @@ impl Game {
             // Buildings add to whoever holds the region.
             t += r.universities;
             c += r.fabs;
-            m += r.markets;
+            m += r.markets * (1 + self.productivity);
             // Every home supplies one of each, so no seat starts ahead.
             if r.id == self.players[i].home { m += 1; c += 1; t += 1; continue; }
-            match r.kind { "market" => m += 1, "talent" => t += 1, "chips" => c += CHIP_COMPUTE, _ => c += 1 }
+            match r.kind { "market" => m += 1 + self.productivity, "talent" => t += 1, "chips" => c += CHIP_COMPUTE, _ => c += 1 }
         }
         m += money_bonus(self.players[i].progress);
         let div = if self.war { 2 } else { 1 };
         (m / div, c / div, t / div)
+    }
+
+    /// How many markets a seat holds: market regions other than its home, and Markets it has built.
+    fn markets(&self, i: usize) -> i32 {
+        self.regions.iter().filter(|r| r.owner == Some(i)).map(|r| r.markets + i32::from(r.kind == "market" && r.id != self.players[i].home)).sum()
     }
 
     pub fn end_turn(&mut self) {
@@ -325,7 +332,7 @@ impl Game {
                 if let Some(&i) = alive.iter().max_by_key(|&&i| self.players[i].progress) { self.players[i].money = (self.players[i].money - 2).max(0); }
                 self.say("Scandal: the leader loses 2 money.");
             }
-            3 => { for p in &mut self.players { p.money += 1; } self.say("Productivity increase: everyone gains 1 money."); }
+            3 => { self.productivity += 1; self.say("Productivity increase: every market pays 1 more money a turn from now on."); }
             _ => { self.tension = (self.tension - 2).max(0); self.say("Summit: tension -2."); }
         }
         self.tension = if due { 10 } else { self.tension.min(10) };
@@ -344,6 +351,14 @@ impl Game {
         if roll == 1 && lost < alive.len() {
             let text = if lost == 0 { "Nobody had any chips" } else { "The rest had no chips" };
             changes.push(Change { seat: None, what: "", text: text.into() });
+        }
+        // Nobody is paid at once, so the card says who earns more from now on.
+        if roll == 3 {
+            for &i in &alive {
+                let n = self.markets(i);
+                if n > 0 { changes.push(Change { seat: Some(i), what: "money", text: format!("+{n} a turn") }); }
+            }
+            if changes.is_empty() { changes.push(Change { seat: None, what: "", text: "Nobody holds a market yet".into() }); }
         }
         if was != self.tension { changes.push(Change { seat: None, what: "", text: format!("Tension {was} → {}", self.tension) }); }
         if fighting != self.war { changes.push(Change { seat: None, what: "", text: if self.war { "WAR begins" } else { "The war ends" }.into() }); }
@@ -447,7 +462,8 @@ impl Game {
         let value = |g: &Game, t: &Target| match t { Target::Region(id) => { let r = g.region(id); (if r.kind == "chips" { 2 } else { 1 }) + i32::from(r.owner.is_some()) } _ => 0 };
         let flip: Vec<Target> = inv.iter().filter(|t| matches!(t, Target::Region(id) if { let r = self.region(id); r.dep[me] + 2 > r.stability })).cloned().collect();
         if !flip.is_empty() { let t = self.pick(flip, value); self.act(Action::Invest, t); return; }
-        if self.war {
+        // It attacks only with talent to spare beyond its next research step, or wars never end.
+        if self.war && self.players[me].talent > research_price(self.players[me].progress) {
             let att = self.targets(Action::Attack);
             if !att.is_empty() { let t = self.pick(att, value); self.act(Action::Attack, t); return; }
         }
@@ -546,7 +562,7 @@ mod tests {
             assert_eq!(card.round, 1);
             let said = |i, what| card.changes.iter().any(|c| c.seat == Some(i) && c.what == what);
             match card.title {
-                "Productivity increase" => assert!((0..6).all(|i| said(i, "money"))),
+                "Productivity increase" => assert_eq!(g.productivity, 1),
                 "Chip embargo" => assert!((0..6).all(|i| said(i, "compute"))),
                 "Breakthrough" => assert!((0..6).all(|i| said(i, "step")), "all six are level, so all move"),
                 _ => {}
@@ -564,6 +580,18 @@ mod tests {
             assert_eq!(card.copied, [1, 2, 3, 4, 5]);
             if card.title == "Productivity increase" { assert!(card.changes.iter().all(|c| c.what != "step")); }
         }
+    }
+
+    #[test]
+    fn a_productivity_increase_makes_every_market_pay_more_for_good() {
+        let mut g = Game::new([true; 6], 1);
+        let (r, home) = (g.idx("use"), g.idx("usw"));
+        g.regions[r].owner = Some(0);
+        g.regions[home].markets = 1;
+        let before = g.income(0).0;
+        g.productivity = 2;
+        assert_eq!(g.income(0).0, before + 4, "a market region and a built Market, two more each");
+        assert_eq!(g.income(1).0, 1, "a home alone holds no market");
     }
 
     #[test]

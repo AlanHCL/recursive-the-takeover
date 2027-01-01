@@ -112,8 +112,10 @@ Draw it where everyone can see it, and say what changed.
 | 1 | Breakthrough | Every country tied for furthest behind moves up one step, though never to step 10 |
 | 2 | Chip embargo | Everyone loses 1 chip, and tension rises by 2 |
 | 3 | Scandal | The leader on the track loses 2 money |
-| 4 | Productivity increase | Everyone gains 1 money |
+| 4 | Productivity increase | From now on, every market pays 1 more money a turn |
 | 5 | Summit | Tension falls by 2 |
+
+A market is a market region, other than a home, or a Market that has been built. Productivity increases add up: after two, each market pays 3 money a turn. Mark each one on the board.
 
 Tension never goes above 10 or below 0. Once it reaches 10 in peacetime, an event cannot stop the war.
 
@@ -154,7 +156,7 @@ For each AI action, take the first rule that applies.
 4. **Research:** if it can afford to, and has not already done so twice this turn.
 5. **Build:** if it can afford to and has room, build a Market if its money income is the lowest, otherwise a University if its talent income is lower than its chip income, otherwise a Fab. Build at home if there is room.
 6. **Take:** if it can flip a region now, invest there. Prefer chip regions and rivals' regions.
-7. **Attack:** during a war, seize a neighbouring region.
+7. **Attack:** during a war, seize a neighbouring region, but only if it holds more talent than its next research step costs.
 8. **Otherwise, roll the die.** If it cannot afford the result, the action is lost.
 
 | Roll | Action |

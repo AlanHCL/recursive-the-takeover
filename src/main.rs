@@ -111,7 +111,7 @@ impl Room {
         json!({"lobby": false, "mine": mine, "taken": taken, "people": self.connected, "phase": phase, "contain": contain, "winner": winner, "options": options,
             "round": g.round, "top": TOP, "turn": g.turn, "actions": g.actions, "tension": g.tension, "war": g.war,
             "income": (0..6).map(|i| g.income(i)).collect::<Vec<_>>(), "prices": (0..TOP).map(game::research_price).collect::<Vec<_>>(), "bonus": (0..=TOP).map(game::money_bonus).collect::<Vec<_>>(),
-            "regions": g.regions, "players": g.players, "card": g.card, "links": LINKS, "log": g.log})
+            "regions": g.regions, "players": g.players, "card": g.card, "productivity": g.productivity, "links": LINKS, "log": g.log})
     }
 }
 
