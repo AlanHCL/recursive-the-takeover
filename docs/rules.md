@@ -140,8 +140,7 @@ When a country reaches step 10, the others get one last chance to stop it with a
 | 4 to 7 | Moves back 1 step |
 | 8 to 11 | Moves back 2 steps |
 | 12 to 15 | Moves back 3 steps |
-| 16 to 19 | Moves back 4 steps |
-| 20 | Moves back 5 steps |
+| 16 | Moves back 4 steps |
 
 An attack that lands also ends the leader's turn. Nobody is eliminated, and play continues.
 
@@ -177,9 +176,9 @@ If two targets tie, roll to choose between them. AI countries raise loyalty only
 
 These come from 5,000 simulated games between AI players only, so people may play differently.
 
-- Games are long: a typical one takes about 23 rounds, well over the hour we want.
-- War is meant to be rare, but it happens in about 9 games in 10.
-- The countries are uneven: in AI-only games Brazil wins far more often than Europe or India.
+- Games are long: a typical one takes about 21 rounds, which may be more than the hour we want.
+- War is meant to be rare, but it happens in about 8 or 9 games in 10.
+- The countries are uneven: in AI-only games Brazil wins about 4 games in 10 and India about 1 in 10.
 
 ## Ideas not in the game yet
 
