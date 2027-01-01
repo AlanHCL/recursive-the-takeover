@@ -265,9 +265,9 @@ impl Game {
             if r.id == self.players[i].home { m += 1; c += 1; t += 1; continue; }
             match r.kind { "market" => m += 1 + self.productivity, "talent" => t += 1, "chips" => c += CHIP_COMPUTE, _ => c += 1 }
         }
-        m += money_bonus(self.players[i].progress);
         let div = if self.war { 2 } else { 1 };
-        (m / div, c / div, t / div)
+        // War halves what the regions give, not the bonus for being high on the track.
+        (m / div + money_bonus(self.players[i].progress), c / div, t / div)
     }
 
     /// How many markets a seat holds: market regions other than its home, and Markets it has built.
@@ -602,6 +602,14 @@ mod tests {
         g.productivity = 2;
         assert_eq!(g.income(0).0, before + 4, "a market region and a built Market, two more each");
         assert_eq!(g.income(1).0, 1, "a home alone holds no market");
+    }
+
+    #[test]
+    fn war_does_not_halve_the_track_bonus() {
+        let mut g = Game::new([true; 6], 1);
+        g.players[0].progress = 9;
+        g.war = true;
+        assert_eq!(g.income(0).0, money_bonus(9), "the home's 1 money halves to nothing, the bonus stays");
     }
 
     #[test]

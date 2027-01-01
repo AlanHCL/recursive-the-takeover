@@ -121,7 +121,7 @@ Tension never goes above 10 or below 0. Once it reaches 10 in peacetime, an even
 
 ## War
 
-- All income is halved, rounded down, so 1 becomes 0.
+- Income from regions and buildings is halved, rounded down, so 1 becomes 0. The track bonus is paid in full.
 - Attack takes a neighbouring region at once, even a home. Invest still works as usual.
 - Events do not change tension.
 - The war ends at the end of a round in which no region was taken by attack. Tension drops to 6, before that round's event.

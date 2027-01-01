@@ -236,8 +236,10 @@ function incomeData(i) {
     for (const r of s.regions) if (r.owner === i && r[key]) parts.push(`${r[key] * (key === 'markets' ? market : 1)} ${BUILDINGS[key]} in ${r.name}`);
     const more = s.regions.filter(r => r.owner !== i && !isHome(r) && kinds[res].includes(r.kind)).map(r => r.name);
     const extra = res === 'money' ? s.bonus[s.players[i].progress] : 0;
-    if (extra) parts.push(`${extra} for being at step ${s.players[i].progress}`);
-    return {res, n:s.income[i][k], from:(parts.join(' + ') || 'no regions give this') + (s.war ? ', halved by war' : ''),
+    // War does not halve the track bonus, so it is listed after that note.
+    const held_by = (parts.join(' + ') || 'no regions give this') + (s.war ? ', halved by war' : '');
+    const from = extra ? `${held_by}, plus ${extra} for being at step ${s.players[i].progress}` : held_by;
+    return {res, n:s.income[i][k], from,
       more:`Get more by taking ${more.join(', ')}.`};
   });
 }
