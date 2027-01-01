@@ -259,8 +259,11 @@ impl Game {
                 self.say(format!("{} copies a step.", self.name(i)));
             }
         }
+        // Tension that reached 10 during the round means war: it must not cool off first.
         if self.war { self.war = false; self.tension = 4; self.say("The war ends."); }
-        else { self.tension = (self.tension - COOLING).max(0); }
+        else if self.tension < 10 { self.tension = (self.tension - COOLING).max(0); }
+        // An event cannot call off a war that is already due.
+        let due = self.tension >= 10;
         match self.rng.random_range(0..5) {
             0 => {
                 if let Some(&i) = alive.iter().min_by_key(|&&i| self.players[i].progress) { self.players[i].progress += 1; }
@@ -278,7 +281,7 @@ impl Game {
             3 => { for p in &mut self.players { p.money += 1; } self.say("Boom: everyone gains 1 money."); }
             _ => { self.tension = (self.tension - 2).max(0); self.say("Summit: tension -2."); }
         }
-        self.tension = self.tension.min(10);
+        self.tension = if due { 10 } else { self.tension.min(10) };
         if self.tension >= 10 { self.war = true; self.say("WAR. Attacks are allowed and income is halved this round."); }
         self.round += 1;
         self.say(format!("Round {}.", self.round));
@@ -441,6 +444,16 @@ mod tests {
             for seat in 1..6 { assert!(g.vote(seat, seat > bail)); }
             assert_eq!(g.players[0].out, contained);
             assert_eq!(matches!(g.phase, Phase::Over(0)), !contained);
+        }
+    }
+
+    #[test]
+    fn tension_pushed_to_ten_starts_a_war() {
+        for seed in 0..40 {
+            let mut g = Game::new([true; 6], seed);
+            g.tension = 10;
+            for _ in 0..6 { g.end_turn(); }
+            assert!(g.war, "seed {seed}");
         }
     }
 

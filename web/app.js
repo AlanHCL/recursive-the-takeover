@@ -45,6 +45,8 @@ function model() {
     s.players.forEach((q, i) => { if (!s.taken[i] && !q.out) btn(`Play ${q.country}`, () => send({type:'claim', seat:i})); });
   }
   lines.push(`Round ${s.round}   Tension ${s.tension}/10${s.war ? '   WAR' : ''}`);
+  if (s.war) lines.push('WAR, for this round only: income is halved (rounded down), and Attack (3 money, 3 compute) seizes a neighbouring region outright, whatever its loyalty.');
+  else if (s.tension >= 10) lines.push('Tension is at 10: war starts next round.');
   if (s.phase === 'over') {
     lines.push(`${label(s.players[s.winner])} wins!`);
     btn('New game', () => send({type:'reset'}));
