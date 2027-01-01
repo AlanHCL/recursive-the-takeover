@@ -103,7 +103,9 @@ impl Room {
         if phase == "action" && mine.contains(&g.turn) {
             for a in ACTIONS {
                 let targets: Vec<Value> = g.targets(a).into_iter().map(|t| { let (money, compute, talent) = g.cost(a, &t); json!({"target": t, "money": money, "compute": compute, "talent": talent}) }).collect();
-                options.push(json!({"action": a, "targets": targets}));
+                // What to print on the button, even when nothing can be targeted right now.
+                let (money, compute, talent) = g.targets(a).iter().map(|t| g.cost(a, t)).min().unwrap_or_else(|| g.cost(a, &Target::None));
+                options.push(json!({"action": a, "targets": targets, "cost": {"money": money, "compute": compute, "talent": talent}}));
             }
         }
         json!({"lobby": false, "mine": mine, "taken": taken, "people": self.connected, "phase": phase, "contain": contain, "winner": winner, "options": options,

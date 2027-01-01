@@ -24,10 +24,9 @@ function connect() {
 
 // ---- what can be pressed right now (shared by the side panel and the VR panel)
 const label = p => p.country;
-const costText = t => ['money','compute','talent'].filter(k => t[k]).map(k => `${t[k]} ${k}`).join(', ');
 function model() {
   const s = state, lines = [], buttons = [];
-  const btn = (text, fn, on = true, hl = false) => buttons.push({text, fn, on, hl});
+  const btn = (text, fn, on = true, hl = false, cost) => buttons.push({text, fn, on, hl, cost});
   if (s.lobby) {
     lines.push('Choose your seats. Empty seats are AI.');
     SEATS.forEach((n, i) => {
@@ -69,7 +68,7 @@ function model() {
       lines.push(`${NAMES[picking]}: choose a target${o.targets.some(t => typeof t.target === 'string') ? ' (or click the map)' : ''}`);
       for (const t of o.targets) {
         const name = typeof t.target === 'string' ? s.regions.find(r => r.id === t.target).name : label(s.players[t.target]);
-        btn(`${name} (${costText(t)})`, () => { send({type:'act', action:o.action, target:t.target}); picking = null; });
+        btn(name, () => { send({type:'act', action:o.action, target:t.target}); picking = null; }, true, false, t);
       }
       btn('Back', () => { picking = null; render(); });
     } else {
@@ -77,8 +76,8 @@ function model() {
         ? 'Click a dashed region next to yours to invest in it.' : 'You cannot invest now: it costs 1 money and 1 compute.');
       for (const o of s.options) {
         const single = o.targets[0]?.target === null;
-        btn(single ? `${NAMES[o.action]} (${costText(o.targets[0])})` : NAMES[o.action],
-          () => { if (single) send({type:'act', action:o.action, target:null}); else { picking = o.action; render(); } }, o.targets.length > 0);
+        btn(NAMES[o.action],
+          () => { if (single) send({type:'act', action:o.action, target:null}); else { picking = o.action; render(); } }, o.targets.length > 0, false, o.cost);
       }
       btn('End turn', () => send({type:'end'}));
     }
@@ -245,7 +244,31 @@ const back = {y:FRONT.y + DEPTH * Math.sin(SLOPE), z:FRONT.z - DEPTH * Math.cos(
 const top = new THREE.Group(); top.position.set(0, (FRONT.y + back.y) / 2, (FRONT.z + back.z) / 2); top.rotation.x = SLOPE; parts.add(top);
 parts.position.set(0, -FRONT.y, -FRONT.z);                           // so that size changes about the front edge
 plank(top, 1.96, .05, DEPTH, 0, -.025, 0);
-plank(top, 1.96, .045, .04, 0, .01, DEPTH / 2 + .01);             // lip along the front edge
+const handle = plank(top, 1.96, .07, .04, 0, -.002, DEPTH / 2 + .01);  // the front lip: hold it to move the table
+// A small piece let into the wood: a darker ground with a pale mark.
+function inlay(parent, w, h, x, y, z, draw) {
+  const p = canvasPlane(Math.round(w * 1600), Math.round(h * 1600), w, h);
+  p.g.fillStyle = '#6b4325'; p.g.beginPath(); p.g.roundRect(0, 0, p.w, p.h, p.h * .25); p.g.fill();
+  p.mesh.material.transparent = true; draw(p.g, p.w, p.h);
+  p.mesh.position.set(x, y, z); parent.add(p.mesh); return p.mesh;
+}
+// Three grooves show where the hand goes.
+inlay(top, .36, .04, 0, -.002, DEPTH / 2 + .031, (g, w, h) => {
+  for (let n = 0; n < 3; n++) { g.fillStyle = '#3d2412'; g.fillRect(w * .1, h * (.26 + n * .2), w * .8, h * .09); }
+});
+// "-" and "+" make a thing smaller or bigger.
+const pegs = [];
+function sizePegs(name, parent, x, y, z, h) {
+  [1 / 1.15, 1.15].forEach((factor, n) => {
+    const m = inlay(parent, .085, h, x + n * .1, y, z, (g, w, tall) => {
+      const arm = tall * .3, t = tall * .11;
+      g.fillStyle = '#f3dfb8'; g.fillRect(w / 2 - arm, tall / 2 - t / 2, arm * 2, t);
+      if (n) g.fillRect(w / 2 - t / 2, tall / 2 - arm, t, arm * 2);
+    });
+    m.userData.size = {name, factor}; pegs.push(m);
+  });
+}
+sizePegs('table', top, .75, -.002, DEPTH / 2 + .031, .06);
 map.mesh.rotation.x = -Math.PI / 2; map.mesh.position.y = .002; top.add(map.mesh);
 
 const wall = back.z - .025;
@@ -258,15 +281,9 @@ function frame(display, w, h, trim = .045) {
     [trim, h, (w + trim) / 2, 0], [trim, h, -(w + trim) / 2, 0]].map(([bw, bh, x, y]) => plank(m, bw, bh, .03, x, y, -.005));
 }
 frame(track, 1.8, .369); frame(news, 1.8, .369);
+sizePegs('track', track.mesh, .74, -.207, .012, .04); sizePegs('news', news.mesh, .74, -.207, .012, .04);
 const HOME = {news:new THREE.Vector3(0, back.y + .25, wall + .045), track:new THREE.Vector3(0, back.y + .71, wall + .045)};
 parts.add(news.mesh, track.mesh);
-
-// A brass bar under the front edge: hold it to move the table.
-const handle = new THREE.Mesh(new THREE.BoxGeometry(.6, .07, .05), new THREE.MeshStandardMaterial({color:'#d9b25a', metalness:.5, roughness:.35}));
-handle.position.set(0, FRONT.y - .065, FRONT.z + .03);
-const grip = canvasPlane(512, 60, .56, .0656); grip.g.fillStyle = '#d9b25a'; grip.g.fillRect(0, 0, 512, 60);
-grip.g.fillStyle = '#2b1b08'; grip.g.font = 'bold 36px system-ui'; grip.g.textAlign = 'center'; grip.g.fillText('Hold here to move', 256, 43);
-grip.mesh.position.z = .026; handle.add(grip.mesh); parts.add(handle);
 
 // Where the table stands and how big it is. Remembered between visits.
 const DEFAULT_PLACE = {x:0, y:FRONT.y, z:FRONT.z, s:2 / 3, yaw:0};
@@ -292,7 +309,11 @@ const offset = name => moved[name] ?? {x:0, y:0, z:0, s:name === 'panel' ? .75 :
 function keepPlace() {
   try { localStorage.setItem('table', JSON.stringify(place)); localStorage.setItem('displays', JSON.stringify(moved)); } catch { /* private window */ }
 }
-function resizeTable(factor) { place.s *= factor; placeTable(); keepPlace(); if (state) drawPanel(model()); }
+function resize(name, factor) {
+  if (name === 'table') { place.s *= factor; placeTable(); }
+  else { const o = offset(name); moved[name] = {...o, s:within(o.s * factor, .4, 2.5)}; }
+  placeDisplays(); keepPlace(); if (state) drawPanel(model());
+}
 function resetLayout() { place = {...DEFAULT_PLACE}; moved = {}; placeTable(); placeDisplays(); keepPlace(); if (state) drawPanel(model()); }
 placeTable();
 
@@ -388,7 +409,8 @@ function drawHeadset() { drawHeadsetTrack(); drawHeadsetNews(); }
 const panel = canvasPlane(1024, 1280, 1, 1.25);
 panel.mesh.visible = false; scene.add(panel.mesh);
 let hits = [], howTo = false;
-frame(panel, 1, 1.25);
+frame(panel, 1, 1.25, .06);
+sizePegs('panel', panel.mesh, .34, -.655, .012, .052);
 const UP = new THREE.Vector3(0, 1, 0);
 // Where a display belongs, in its parent's space, and which way that place turns.
 function home(name) {
@@ -419,10 +441,18 @@ function drawPanel(m) {
     let x = 32;
     g.font = '30px system-ui';
     for (const b of list) {
-      const w = Math.min(960, g.measureText(b.text).width + 44);
+      const label = g.measureText(b.text).width, costs = spends(b);
+      const w = Math.min(960, label + 44 + costs.reduce((sum, [, n]) => sum + g.measureText(n).width + 46, 0));
       if (x + w > 992) { x = 32; y += 76; }
       g.fillStyle = b.hl ? '#4f6bd8' : '#26325c'; g.beginPath(); g.roundRect(x, y - 24, w, 64, 10); g.fill();
       g.fillStyle = b.on ? '#fff' : '#66709a'; g.fillText(b.text, x + 22, y + 18, w - 40);
+      let at = x + 22 + label + 14;
+      g.globalAlpha = b.on ? 1 : .4;
+      for (const [res, n] of costs) {
+        g.fillText(n, at, y + 18); at += g.measureText(n).width + 4;
+        art(g, `i-${res}`, at, y - 9, 34); at += 42;
+      }
+      g.globalAlpha = 1;
       if (b.on) hits.push({x, y:y - 24, w, h:64, fn:b.fn});
       x += w + 12;
     }
@@ -433,7 +463,7 @@ function drawPanel(m) {
     buttons([toggle]);
     for (const p of document.querySelectorAll('details p')) { text(p.innerText || p.textContent, 22); y += 6; }
   } else if (splash) {
-    text('Hold the wooden frame to move this screen.', 24, '#9aa6c8'); y += 20;
+    text('Hold the wooden frame to move this screen, and press − or + on it to change its size.', 24, '#9aa6c8'); y += 20;
     // Whatever the web splash screen offers, the headset offers too.
     let row = [];
     for (const e of $('menu').children) {
@@ -448,9 +478,9 @@ function drawPanel(m) {
     y += 24;
     buttons(m.buttons.filter(b => !b.menu));
     buttons([{text:'Options', on:true, fn:() => $('options').click()}]);
-    text('To move the table hold its brass bar; to move a screen hold its wooden frame. A grip button also works. Use both hands and pull apart to resize.', 24, '#9aa6c8');
+    text('Hold a wooden edge to move the table or a screen. Press − or + in the wood to change its size, or hold with both hands and pull apart.', 24, '#9aa6c8');
     y += 24;
-    buttons([{text:'Smaller', on:true, fn:() => resizeTable(1 / 1.15)}, {text:'Bigger', on:true, fn:() => resizeTable(1.15)}, {text:'Reset layout', on:true, fn:resetLayout}]);
+    buttons([{text:'Reset layout', on:true, fn:resetLayout}]);
   }
   panel.tex.needsUpdate = true;
 }
@@ -460,7 +490,13 @@ function el(tag, text, attrs = {}) { const e = document.createElement(tag); e.te
 // The splash screen holds everything about the game itself; the side panel only the player's moves.
 let menuOpen = false, greeted = false, ending = false;
 $('options').onclick = () => { menuOpen = true; ending = false; render(); };
-const asButton = b => el('button', b.text, {onclick:b.fn, disabled:!b.on, className:b.hl ? 'on' : ''});
+// The resources a button spends, as [name, amount] pairs.
+const spends = b => RES.filter(r => b.cost?.[r]).map(r => [r, b.cost[r]]);
+function asButton(b) {
+  const e = el('button', b.text, {onclick:b.fn, disabled:!b.on, className:b.hl ? 'on' : ''});
+  for (const [res, n] of spends(b)) { const c = el('span', String(n), {className:'cost'}); c.append(icon(res)); e.append(c); }
+  return e;
+}
 function drawSplash(m) {
   const lobby = state.lobby;
   $('splash').hidden = !(lobby || menuOpen);
@@ -512,6 +548,8 @@ function regionAt(uv) {
 }
 function hitTest() {
   scene.updateMatrixWorld();
+  const peg = ray.intersectObjects(shownPegs(), false)[0];
+  if (peg) { const {name, factor} = peg.object.userData.size; return resize(name === 'panel' ? panelName() : name, factor); }
   const found = ray.intersectObjects(board.visible ? [panel.mesh, map.mesh, track.mesh, news.mesh] : [panel.mesh], false)[0];
   if (!found) return;
   if (found.object === panel.mesh) {
@@ -526,6 +564,8 @@ let grab = null, holding = null;   // holding is 'table', 'track', 'news', 'pane
 const where = c => c.getWorldPosition(new THREE.Vector3());
 const middle = points => points[0].clone().add(points[1] ?? points[0]).multiplyScalar(.5);
 const meshOf = name => name === 'track' ? track.mesh : name === 'news' ? news.mesh : panel.mesh;
+const shownPegs = () => pegs.filter(m => m.userData.size.name === 'panel' ? panel.mesh.visible : board.visible);
+function pegAt(c) { ray.setFromXRController(c); scene.updateMatrixWorld(); return ray.intersectObjects(shownPegs(), false)[0]; }
 // What a controller points at. With the grip button the face of a screen counts, as well as its frame.
 function pointedAt(c, faces) {
   ray.setFromXRController(c); scene.updateMatrixWorld();
@@ -569,7 +609,7 @@ function drag() {
   placeDisplays();
 }
 // A trigger or pinch holds if it is on the brass bar or a frame, or if the other hand is already holding.
-function startSelect(c) { hold(c, holding ?? pointedAt(c, false)); }
+function startSelect(c) { if (holding || !pegAt(c)) hold(c, holding ?? pointedAt(c, false)); }
 for (let i = 0; i < 2; i++) {
   const c = renderer.xr.getController(i);
   c.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -2.5)])));
