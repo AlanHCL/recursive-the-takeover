@@ -46,7 +46,7 @@ function model() {
     s.players.forEach((q, i) => { if (!s.taken[i] && !q.out) { btn(q.country, () => { menuOpen = false; send({type:'claim', seat:i}); }); Object.assign(buttons.at(-1), {menu:true, seat:i, note:''}); } });
   }
   lines.push(`Round ${s.round}   Tension ${s.tension}/10${s.war ? '   WAR' : ''}`);
-  if (s.war) lines.push('WAR: income is halved (rounded down), and Attack (2 money, 1 talent) seizes a neighbouring region outright. It ends after a full round with no region taken by attack.');
+  if (s.war) lines.push('WAR: income is halved (rounded down), except the track bonus, and Attack (2 money, 1 talent) seizes a neighbouring region outright. It ends after a full round with no region taken by attack.');
   else if (s.tension >= 10) lines.push('Tension is at 10: war starts next round.');
   if (s.phase === 'over') {
     lines.push(`${label(s.players[s.winner])} wins!`);
@@ -701,7 +701,7 @@ function drawStatus() {
     out.push(res);
   }
   const notice = t => out.push(el('div', t, {className:'notice'})), hint = t => out.push(el('div', t, {className:'hint'}));
-  if (s.war) notice('War: income is halved, and Attack takes a neighbouring region outright.');
+  if (s.war) notice('War: income is halved (not the track bonus), and Attack takes a neighbouring region outright.');
   else if (s.tension >= 10) notice('War starts next round.');
   if (s.phase === 'over') notice(`${label(s.players[s.winner])} wins!`);
   else if (s.phase === 'contain') {
