@@ -203,7 +203,7 @@ function eventCard() {
   return [group];
 }
 function dismissCard() { putAway = state.card.round; render(); }
-// On a wide screen it lies at the bottom left of the page, clear of the map.
+// On a wide screen it lies at the bottom right of the page, clear of the map.
 function drawCard() {
   const [card] = small.matches ? [] : eventCard();
   $('scene').classList.toggle('dealt', !!card);

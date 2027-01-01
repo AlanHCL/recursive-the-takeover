@@ -22,8 +22,9 @@ button{background:#26325c;color:inherit;border:1px solid #42528c;border-radius:6
 button:disabled{opacity:.35;cursor:default}button.on{background:#4f6bd8}
 #log div{padding:2px 0;border-bottom:1px solid #222c50}
 #news{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px}#news section{height:128px;overflow:auto}#news h2{margin:0 0 4px}
-#card{display:none}#card svg{display:block;width:auto;height:auto;max-height:200px}
-.dealt #news{grid-template-columns:auto 1fr 1fr}.dealt #card{display:block}.dealt #news section{height:200px}.dealt #map svg{max-height:calc(100vh - 457px)}
+/* Income on the left; what is happening, and the card, at the bottom right. */
+#income{order:-1}#card{order:1;display:none}#card svg{display:block;width:auto;height:auto;max-height:200px}
+.dealt #news{grid-template-columns:1fr 1fr auto}.dealt #card{display:block}.dealt #news section{height:200px}.dealt #map svg{max-height:calc(100vh - 457px)}
 button .cost{margin-left:7px;white-space:nowrap}
 #splash .banner{display:block;width:100%;aspect-ratio:3/1;object-fit:cover;border-radius:14px;border:1px solid #2c3a6b;margin-bottom:18px}
 #side{display:flex;flex-direction:column;gap:9px;padding:0 14px 10px}
