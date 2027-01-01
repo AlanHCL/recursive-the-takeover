@@ -99,6 +99,8 @@ const BUILD_COST: i32 = 5;
 const BUILD_MAX: i32 = 1;
 /// An AI stops building for a resource once it produces this much a turn.
 const ENOUGH: i32 = 6;
+/// An AI at war goes all out against a rival holding this many regions or fewer.
+const WEAK: usize = 3;
 
 impl Game {
     pub fn new(humans: [bool; 6], seed: u64) -> Game {
@@ -495,7 +497,16 @@ impl Game {
             let has = self.regions.iter().any(|r| r.owner == Some(me) && match build { Action::Market => r.markets, Action::Fab => r.fabs, _ => r.universities } > 0);
             if !has && self.build(build) { return; }
         }
-        // One attack a turn, and only with talent to spare, or it never gets round to research and wars never end.
+        // A weak rival in reach is finished off first: as many attacks as it can pay for, weakest first.
+        if self.war {
+            let weak: Vec<Target> = self.targets(Action::Attack).into_iter().filter(|t| matches!(t, Target::Region(id) if self.region(id).owner.is_some_and(|j| self.owned(j) <= WEAK))).collect();
+            if !weak.is_empty() {
+                let t = self.pick(weak, |g, t| match t { Target::Region(id) => value(g, t) - 10 * g.region(id).owner.map_or(0, |j| g.owned(j) as i32), _ => 0 });
+                self.act(Action::Attack, t);
+                return;
+            }
+        }
+        // Otherwise one attack a turn, and only with talent to spare, or it never gets round to research and wars never end.
         if self.war && !self.attacked && self.players[me].talent > research_price(self.players[me].progress) {
             let att = self.targets(Action::Attack);
             if !att.is_empty() { let t = self.pick(att, value); self.act(Action::Attack, t); return; }
@@ -650,6 +661,19 @@ mod tests {
             assert!(g.build(Action::Fab));
             assert_eq!(g.region(id).fabs, 1, "{id} is next");
         }
+    }
+
+    #[test]
+    fn an_ai_at_war_finishes_off_a_weak_rival_in_one_turn() {
+        let mut g = Game::new([false; 6], 1);
+        for id in ["use", "can", "mex"] { let r = g.idx(id); g.regions[r].owner = Some(0); }
+        for id in ["uk", "and"] { let r = g.idx(id); g.regions[r].owner = Some(1); }
+        let r = g.idx("weu"); g.regions[r].owner = None;
+        g.war = true;
+        (g.players[0].money, g.players[0].compute, g.players[0].talent) = (4, 0, 2);
+        g.ai_step();
+        g.ai_step();
+        assert!(g.players[1].out, "both its regions taken");
     }
 
     #[test]
