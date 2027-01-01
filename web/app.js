@@ -203,15 +203,19 @@ function eventCard() {
   return [group];
 }
 function dismissCard() { putAway = state.card.round; render(); }
-// On a wide screen it lies at the bottom right of the page, clear of the map.
+// On a wide screen it is kept with the news, under the News tab of the menu on the right.
 function drawCard() {
   const [card] = small.matches ? [] : eventCard();
-  $('scene').classList.toggle('dealt', !!card);
   if (!card) return $('card').replaceChildren();
-  const h = cardHeight(shownCard()), sheet = svg('svg', {viewBox:`0 0 ${CARD.w} ${h}`, width:CARD.w, height:h});
+  const h = cardHeight(shownCard()), sheet = svg('svg', {viewBox:`0 0 ${CARD.w} ${h}`});
   card.removeAttribute('transform');
   sheet.append(card);
   $('card').replaceChildren(sheet);
+}
+// The card and the log live in the side menu on a wide screen, and under the News tab on a phone.
+function placeNews() {
+  const card = $('card'), news = $('log').parentElement;
+  if (small.matches) $('news').prepend(card, news); else $('sidenews').append(card, news);
 }
 function drawMap() {
   const at = r => [r.x * 12.4 - 36, r.y * 10 - 34];
@@ -783,7 +787,8 @@ function asButton(b) {
 // On a small screen the page shows one section at a time.
 const small = matchMedia('(max-width:700px), (max-height:500px)');
 let xrButton = null, cardSeen = 0;
-small.addEventListener('change', () => state && render());
+small.addEventListener('change', () => { placeNews(); if (state) render(); });
+placeNews();
 function showTab(tab) {
   document.body.dataset.tab = tab;
   for (const b of $('tabs').children) b.className = b.dataset.tab === tab ? 'on' : '';
@@ -792,7 +797,19 @@ function showTab(tab) {
   markCard();
 }
 // A dot on the Map tab says there is a new event card to see.
+let sideSeen = 0;
+function showSide(side) {
+  document.body.dataset.side = side;
+  for (const b of $('sidetabs').children) b.classList.toggle('on', b.dataset.side === side);
+  markCard();
+}
+for (const b of $('sidetabs').children) b.onclick = () => showSide(b.dataset.side);
 function markCard() {
+  // A gold dot on News says there is a card not yet seen.
+  const dealt = state && !state.lobby ? shownCard() : null, news = $('sidetabs').lastElementChild;
+  $('sidetabs').hidden = !state || state.lobby;
+  if (dealt && document.body.dataset.side === 'news') sideSeen = dealt.round;
+  news.classList.toggle('new', !!dealt && dealt.round !== sideSeen);
   const card = state && !state.lobby ? shownCard() : null, map = $('tabs').querySelector('[data-tab=map]');
   if (card && document.body.dataset.tab === 'map') cardSeen = card.round;
   map.classList.toggle('new', !!card && card.round !== cardSeen);
@@ -834,7 +851,7 @@ function render() {
   if (state.lobby) { $('status').replaceChildren(); $('buttons').replaceChildren(); }
   else { drawStatus(); drawActions(m.buttons.filter(b => !b.menu)); }
   $('log').replaceChildren();
-  if (state.lobby) { $('map').replaceChildren(); $('track').replaceChildren(); $('income').replaceChildren(); $('card').replaceChildren(); $('scene').classList.remove('dealt'); }
+  if (state.lobby) { $('map').replaceChildren(); $('track').replaceChildren(); $('income').replaceChildren(); $('card').replaceChildren(); }
   else {
     // The headset has no page around its map, so its card stays on it.
     const board = drawMap().cloneNode(true);
