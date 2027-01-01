@@ -124,7 +124,7 @@ impl Game {
         g
     }
 
-    fn say(&mut self, m: impl Into<String>) { self.log.insert(0, m.into()); self.log.truncate(40); }
+    fn say(&mut self, m: impl Into<String>) { self.log.insert(0, m.into()); self.log.truncate(200); }
     fn idx(&self, id: &str) -> usize { self.regions.iter().position(|r| r.id == id).expect("known region") }
     fn region(&self, id: &str) -> &Region { &self.regions[self.idx(id)] }
     pub fn owned(&self, i: usize) -> usize { self.regions.iter().filter(|r| r.owner == Some(i)).count() }

@@ -176,8 +176,7 @@ const cardRows = card => Math.max(1, card.changes.length);
 const cardHeight = card => 100 + cardRows(card) * 19 + (card.copied.length ? 64 : 0);
 // The numbers it changed stay outlined for the round, even once the card is gone.
 const changed = (seat, what) => lastCard()?.changes.some(c => c.seat === seat && c.what === what) || (what === 'step' && lastCard()?.copied.includes(seat));
-function eventCard() {
-  const card = shownCard();
+function eventCard(card = shownCard()) {
   if (!card) return [];
   const h = cardHeight(card), box = cardBox(card), group = svg('g', {transform:`translate(${box.x} ${box.y}) scale(${CARD.scale})`, class:'event-card'});
   group.append(svg('rect', {width:CARD.w, height:h, rx:12, class:'card-face'}),
@@ -203,19 +202,51 @@ function eventCard() {
   return [group];
 }
 function dismissCard() { putAway = state.card.round; render(); }
-// On a wide screen it is kept with the news, under the News tab of the menu on the right.
-function drawCard() {
-  const [card] = small.matches ? [] : eventCard();
-  if (!card) return $('card').replaceChildren();
-  const h = cardHeight(shownCard()), sheet = svg('svg', {viewBox:`0 0 ${CARD.w} ${h}`});
-  card.removeAttribute('transform');
-  sheet.append(card);
-  $('card').replaceChildren(sheet);
+// The news reads downwards: each round under its own heading, with the event card that closed it.
+function drawLog() {
+  const items = [], card = lastCard();
+  let round = 0;
+  for (const line of [...state.log].reverse()) {
+    const start = line.match(/^Round (\d+)\.$/), title = Object.keys(EVENTS).find(t => line.startsWith(`${t}: `));
+    if (start) { round = Number(start[1]); items.push(el('h3', `Round ${round}`)); }
+    else if (title) {
+      const box = el('div', '', {className:'event'}), about = line.slice(title.length + 2);
+      box.append(el('small', 'Event card'));
+      // A wide screen shows the latest card itself here. On a phone it is on the map.
+      if (!small.matches && card?.round === round) box.append(cardSheet(card));
+      else box.append(el('b', title), el('div', about[0].toUpperCase() + about.slice(1)));
+      items.push(box);
+    } else {
+      const row = el('div', line, {className:line.startsWith('WAR') ? 'war' : ''}), seat = state.players.findIndex(p => line.startsWith(`${p.country} `));
+      if (seat >= 0) row.prepend(flag(seat));
+      items.push(row);
+    }
+  }
+  $('log').replaceChildren(...items);
+  followRound();
 }
-// The card and the log live in the side menu on a wide screen, and under the News tab on a phone.
+function cardSheet(card) {
+  const sheet = svg('svg', {viewBox:`0 0 ${CARD.w} ${cardHeight(card)}`}), face = eventCard(card)[0];
+  face.removeAttribute('transform');
+  sheet.append(face);
+  return sheet;
+}
+// The news moves on only when a new round starts, to where that round's card and heading are.
+let followed = 0;
+function followRound() {
+  const view = small.matches ? $('news') : $('sidenews'), log = $('log');
+  if (!state || state.lobby || followed === state.round || !view.clientHeight) return;
+  followed = state.round;
+  const heading = [...log.querySelectorAll('h3')].pop();
+  if (!heading) return;
+  const top = heading.previousElementSibling?.className === 'event' ? heading.previousElementSibling : heading;
+  view.scrollTop += top.getBoundingClientRect().top - view.getBoundingClientRect().top;
+}
+// The log lives in the side menu on a wide screen, and under the News tab on a phone.
 function placeNews() {
-  const card = $('card'), news = $('log').parentElement;
-  if (small.matches) $('news').prepend(card, news); else $('sidenews').append(card, news);
+  const news = $('log').parentElement;
+  if (small.matches) $('news').prepend(news); else $('sidenews').append(news);
+  followed = 0;
 }
 function drawMap() {
   const at = r => [r.x * 12.4 - 36, r.y * 10 - 34];
@@ -791,6 +822,7 @@ small.addEventListener('change', () => { placeNews(); if (state) render(); });
 placeNews();
 function showTab(tab) {
   document.body.dataset.tab = tab;
+  followRound();
   for (const b of $('tabs').children) b.className = b.dataset.tab === tab ? 'on' : '';
   // The event card lies in the middle of a map wider than the screen.
   if (tab === 'map') { const m = $('map'); if (shownCard()) m.scrollLeft = (m.scrollWidth - m.clientWidth) / 2; }
@@ -800,6 +832,7 @@ function showTab(tab) {
 let sideSeen = 0;
 function showSide(side) {
   document.body.dataset.side = side;
+  followRound();
   for (const b of $('sidetabs').children) b.classList.toggle('on', b.dataset.side === side);
   markCard();
 }
@@ -850,17 +883,15 @@ function render() {
   const m = model();
   if (state.lobby) { $('status').replaceChildren(); $('buttons').replaceChildren(); }
   else { drawStatus(); drawActions(m.buttons.filter(b => !b.menu)); }
-  $('log').replaceChildren();
-  if (state.lobby) { $('map').replaceChildren(); $('track').replaceChildren(); $('income').replaceChildren(); $('card').replaceChildren(); }
+  if (state.lobby) { followed = 0; $('log').replaceChildren(); $('map').replaceChildren(); $('track').replaceChildren(); $('income').replaceChildren(); }
   else {
     // The headset has no page around its map, so its card stays on it.
     const board = drawMap().cloneNode(true);
     if (!small.matches) board.append(...eventCard());
     drawHeadsetMap(board);
-    drawCard();
     drawFlatTrack();
     drawHeadset();
-    $('log').append(...state.log.map(l => el('div', l)));
+    drawLog();
   }
   drawSplash(m);
   placeXr();
