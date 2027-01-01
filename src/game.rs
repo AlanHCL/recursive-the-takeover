@@ -105,8 +105,8 @@ const BUILD_MAX: i32 = 1;
 const ENOUGH: i32 = 6;
 /// Below this money income an AI takes any free market region beside it first.
 const WANTS_INCOME: i32 = 5;
-/// Below this money income, and with no Market, an AI stops spending until it can build one.
-const POOR: i32 = 3;
+/// With this much money or less in the bank, and no Market, an AI ends its turn to save.
+const POOR: i32 = 2;
 /// An AI at war goes all out against a rival holding this many regions or fewer.
 const WEAK: usize = 3;
 
@@ -502,14 +502,12 @@ impl Game {
             let paying: Vec<Target> = inv.iter().filter(|t| matches!(t, Target::Region(id) if { let r = self.region(id); r.owner.is_none() && r.kind == "market" && r.dep[me] + 2 > r.stability })).cloned().collect();
             if !paying.is_empty() { let t = self.pick(paying, |_, _| 0); self.act(Action::Invest, t); return; }
         }
-        // Poor and with no Market anywhere, it builds one as soon as it can, and until then ends its turn.
+        // Poor and with no Market anywhere, it ends its turn and keeps what it has.
         let has_market = self.regions.iter().any(|r| r.owner == Some(me) && r.markets > 0);
         let room = self.regions.iter().any(|r| r.owner == Some(me) && r.markets + r.fabs + r.universities < BUILD_MAX);
-        if money < POOR && !has_market && room {
-            if !self.build(Action::Market) {
-                self.say(format!("{} saves up for a Market.", self.name(me)));
-                self.end_turn();
-            }
+        if self.players[me].money <= POOR && !has_market && room {
+            self.say(format!("{} saves up for a Market.", self.name(me)));
+            self.end_turn();
             return;
         }
         if self.owned(me) < GROW && !inv.is_empty() {

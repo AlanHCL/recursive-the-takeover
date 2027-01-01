@@ -151,7 +151,7 @@ For each AI action, take the first rule that applies.
 2. **Stop the leader:** if a rival is at step 9, sabotage that rival.
 3. **Home Market:** if it has no Market at home, build one there, if it can afford to and the home has no building.
 4. **Expand for income:** while it earns less than 5 money a turn, take a neutral market region next to it, if there is one.
-5. **Save for a Market:** if it earns less than 3 money a turn, has no Market and has room for one, build a Market if it can afford to. If it cannot, end the turn.
+5. **Save for a Market:** if it has 2 money or less in the bank, has no Market and has room for one, end the turn.
 6. **Expand:** while it holds fewer than 4 regions, invest in the region closest to flipping, preferring talent on a tie.
 7. **Take:** if it can flip a region now, invest there. Prefer chip regions and rivals' regions.
 8. **Build up:** if it can afford to and has room, build a Market if it has none, then a Fab if it has none, then a University if it has none. Build in the region nearest home that has room: home first, then its neighbours, then further out. Never build for a resource it already produces 6 or more of a turn.
