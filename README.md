@@ -35,10 +35,11 @@ lost on a restart or redeploy, including when a free instance sleeps.
 ## Tuning (against AI-only games)
 
 - The company takeover of a home country is parked for now. Investing costs 1 money and 1 compute.
-- Research costs compute and talent, each: 1 for steps 1-4, 2 for steps 5-8, 3 for steps 9-10.
-- Base income is 2 money, 3 compute, 3 talent. Chip regions give 2 compute. Every home region supplies compute.
+- Research costs compute and talent, each: 1 for steps 1-7, 2 for steps 8-10.
+- No base income: you get what your regions give. A home gives 1 money, 1 compute and 1 talent; chip regions give 2 compute. Players start holding 1 of each.
+- Neutral regions have loyalty 1, so one invest takes them. Canada, Andes, Central Asia and Australia supply talent.
 - Raise tension is +1, and tension cools by 1 each round without a war.
-- AI order: defend, stop the leader, research, take, attack, roll.
+- AI order: defend, stop the leader, expand to 4 regions, research, take, attack, roll.
 
 ## Choices the draft rules did not cover
 

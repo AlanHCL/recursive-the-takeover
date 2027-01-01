@@ -6,18 +6,21 @@ use std::collections::BTreeMap;
 pub const ROUNDS: u32 = 8;
 pub const TOP: i32 = 10;
 const PUSH: i32 = 1;
+/// AI players expand until they hold this many regions, then research.
+const GROW: usize = 4;
+const NEUTRAL: i32 = 1;
 const COOLING: i32 = 1;
 
 /// id, name, map x, map y, supplies
 const REGIONS: [(&str, &str, i32, i32, &str); 23] = [
-    ("can", "Canada", 14, 10, "energy"), ("usw", "US West", 9, 25, "talent"), ("use", "US East", 21, 26, "market"),
-    ("mex", "Mexico", 14, 40, "market"), ("and", "Andes", 22, 56, "energy"), ("bra", "Brazil", 32, 62, "market"),
+    ("can", "Canada", 14, 10, "talent"), ("usw", "US West", 9, 25, "talent"), ("use", "US East", 21, 26, "market"),
+    ("mex", "Mexico", 14, 40, "market"), ("and", "Andes", 22, 56, "talent"), ("bra", "Brazil", 32, 62, "market"),
     ("uk", "Britain", 43, 15, "talent"), ("nor", "Nordics", 54, 8, "energy"), ("weu", "West Europe", 47, 27, "market"),
     ("eeu", "East Europe", 57, 22, "talent"), ("naf", "North Africa", 47, 43, "energy"), ("waf", "West Africa", 43, 57, "market"),
     ("saf", "Southern Africa", 54, 72, "energy"), ("gul", "Gulf", 60, 43, "energy"), ("rus", "Russia", 71, 11, "energy"),
-    ("cas", "Central Asia", 68, 28, "energy"), ("ind", "India", 70, 46, "talent"), ("chn", "China", 79, 30, "market"),
+    ("cas", "Central Asia", 68, 28, "talent"), ("ind", "India", 70, 46, "talent"), ("chn", "China", 79, 30, "market"),
     ("kor", "Korea", 88, 23, "chips"), ("jpn", "Japan", 97, 28, "chips"), ("twn", "Taiwan", 89, 42, "chips"),
-    ("sea", "Southeast Asia", 81, 54, "talent"), ("aus", "Australia", 91, 73, "energy"),
+    ("sea", "Southeast Asia", 81, 54, "talent"), ("aus", "Australia", 91, 73, "talent"),
 ];
 pub const LINKS: &str = "can-usw can-use usw-use usw-mex use-mex mex-and and-bra use-uk can-uk bra-waf uk-weu uk-nor nor-eeu weu-eeu weu-naf eeu-rus eeu-cas eeu-gul naf-waf naf-gul waf-saf saf-gul gul-cas gul-ind rus-cas rus-chn rus-kor cas-chn cas-ind ind-chn ind-sea chn-kor chn-twn chn-sea kor-jpn jpn-twn twn-sea sea-aus jpn-usw";
 /// country, home, colour
@@ -69,16 +72,16 @@ pub struct Game {
 /// money, compute, talent
 type Cost = (i32, i32, i32);
 
-/// Compute and talent (each) needed for the next step: 1 for steps 1-4, 2 for steps 5-8, 3 for the last two.
+/// Compute and talent (each) needed for the next step: 1 for steps 1-7, 2 for steps 8-10.
 pub fn research_price(progress: i32) -> i32 { PRICES[(progress.clamp(0, TOP - 1)) as usize] }
-const PRICES: [i32; 10] = [1, 1, 1, 1, 2, 2, 2, 2, 3, 3];
+const PRICES: [i32; 10] = [1, 1, 1, 1, 1, 1, 1, 2, 2, 2];
 const CHIP_COMPUTE: i32 = 2;
 
 impl Game {
     pub fn new(humans: [bool; 6], seed: u64) -> Game {
         let regions = REGIONS.iter().map(|&(id, name, x, y, kind)| Region { id, name, x, y, kind, owner: None, dep: [0; 6], stability: 3 }).collect();
         let players = SEATS.iter().enumerate().map(|(i, &(country, home, color))| Player {
-            country, home, color, human: humans[i], progress: 0, money: 4, compute: 3, talent: 3, out: false,
+            country, home, color, human: humans[i], progress: 0, money: 1, compute: 1, talent: 1, out: false,
         }).collect();
         let mut g = Game { regions, players, round: 1, turn: 0, actions: 3, researched: 0, tension: 0, war: false, phase: Phase::Action, log: vec![], triggered: 0, rng: StdRng::seed_from_u64(seed) };
         for i in 0..6 { let r = g.idx(g.players[i].home); g.regions[r].owner = Some(i); }
@@ -97,7 +100,7 @@ impl Game {
 
     fn refresh(&mut self) {
         for r in &mut self.regions {
-            r.stability = match r.owner { None => 3, Some(o) if self.players[o].home == r.id => 5, Some(_) => 4 };
+            r.stability = match r.owner { None => NEUTRAL, Some(o) if self.players[o].home == r.id => 5, Some(_) => 4 };
         }
     }
 
@@ -221,10 +224,10 @@ impl Game {
 
     /// What a seat collects at the start of its turn: money, compute, talent.
     pub fn income(&self, i: usize) -> (i32, i32, i32) {
-        let (mut m, mut c, mut t) = (2, 3, 3);
+        let (mut m, mut c, mut t) = (0, 0, 0);
         for r in self.regions.iter().filter(|r| r.owner == Some(i)) {
-            // Every home supplies compute, so no seat starts ahead.
-            if r.id == self.players[i].home { c += 1; continue; }
+            // Every home supplies one of each, so no seat starts ahead.
+            if r.id == self.players[i].home { m += 1; c += 1; t += 1; continue; }
             match r.kind { "market" => m += 1, "talent" => t += 1, "chips" => c += CHIP_COMPUTE, _ => c += 1 }
         }
         let div = if self.war { 2 } else { 1 };
@@ -350,6 +353,11 @@ impl Game {
         let hot: Vec<Target> = self.targets(Action::Sabotage).into_iter().filter(|t| matches!(t, Target::Seat(j) if self.players[*j].progress >= TOP - 1)).collect();
         if !hot.is_empty() { let t = self.pick(hot, |_, _| 0); self.act(Action::Sabotage, t); return; }
         let inv = self.targets(Action::Invest);
+        if self.owned(me) < GROW && !inv.is_empty() {
+            let t = self.pick(inv, |g, t| match t { Target::Region(id) => { let r = g.region(id); (r.dep[me] - r.stability) * 10 + i32::from(r.kind == "talent") } _ => 0 });
+            self.act(Action::Invest, t);
+            return;
+        }
         if !self.targets(Action::Research).is_empty() { self.act(Action::Research, Target::None); return; }
         let value = |g: &Game, t: &Target| match t { Target::Region(id) => { let r = g.region(id); (if r.kind == "chips" { 2 } else { 1 }) + i32::from(r.owner.is_some()) } _ => 0 };
         let flip: Vec<Target> = inv.iter().filter(|t| matches!(t, Target::Region(id) if { let r = self.region(id); r.dep[me] + 2 > r.stability })).cloned().collect();

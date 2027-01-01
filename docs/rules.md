@@ -43,7 +43,7 @@ Regions are mostly won by influence, not dice combat.
 - Players spend money and compute to raise dependence, for example by building data centres or offering cheap AI services.
 - When a company’s dependence in a region passes its stability, the region flips to that player.
 
-*(Proposed)* Investing costs 1 money and 1 compute. Every home region supplies compute, so no seat starts ahead. Each turn a player gets a base of 2 money, 3 compute and 3 talent, plus 1 per region held (2 compute for a chip region).
+*(Proposed)* Investing costs 1 money and 1 compute. There is no base income: each turn a player gets only what their regions give. A home gives 1 money, 1 compute and 1 talent, and a chip region gives 2 compute. Neutral regions have loyalty 1, so one invest takes them.
 
 A rival that takes over a region takes that territory from you. You are eliminated only when you have no territories left.
 
@@ -74,7 +74,7 @@ Rivals can copy any technology except the final breakthrough, so no one gets far
 
 The breakthrough is step 10 on a public track, sized for a game of about an hour. *(All details below are proposed and need playtesting.)*
 
-- A research action moves a player up one step. It costs compute and talent, each: 1 for steps 1–4, 2 for steps 5–8 and 3 for steps 9–10.
+- A research action moves a player up one step. It costs compute and talent, each: 1 for steps 1–7 and 2 for steps 8–10.
 - A player can research at most twice a turn, so nobody can finish before round 5.
 - A player three or more steps behind the leader gets one free step each round, through copying.
 - Sabotage knocks a rival back one step.
@@ -118,10 +118,11 @@ For each action, take the first rule that applies:
 
 1. **Defend:** if a rival can flip its home country next turn, resist.
 2. **Stop the leader:** if a rival is one step from the breakthrough, sabotage that rival.
-3. **Research:** if it can afford to, and has not already done so twice this turn.
-4. **Take:** if it can flip a region now, invest there. Pick chip regions and rivals’ regions first.
-5. **Attack:** during a war, seize a neighbouring region.
-6. **Otherwise, roll the die** using the table below.
+3. **Expand:** while it holds fewer than 4 regions, invest in the region closest to flipping.
+4. **Research:** if it can afford to, and has not already done so twice this turn.
+5. **Take:** if it can flip a region now, invest there. Pick chip regions and rivals’ regions first.
+6. **Attack:** during a war, seize a neighbouring region.
+7. **Otherwise, roll the die** using the table below.
 
 | Roll | Action |
 | --- | --- |

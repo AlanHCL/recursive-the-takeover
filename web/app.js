@@ -92,7 +92,7 @@ function drawMap() {
     tile.append(svg('title', {}, `${r.name}: ${GIVES[r.kind]}. Loyalty ${r.stability}: your points here must go above it to take the region.`),
       svg('rect', {x:-52, y:-32, width:104, height:64, rx:9, fill:r.owner === null ? '#101833' : color, 'fill-opacity':r.owner === null ? .92 : 1, stroke:color, 'stroke-width':2}),
       svg('text', {y:-15, class:'name'}, r.name),
-      svg('text', {y:5, class:'adds'}, isHome(r) ? '+1 compute' : ADDS[r.kind]),
+      svg('text', {y:5, class:'adds'}, isHome(r) ? '+1 of each' : ADDS[r.kind]),
       svg('text', {y:23}, `loyalty ${r.stability}`));
     if (r.owner !== null) tile.classList.add('owned');
     r.dep.map((v, i) => [v, i]).filter(([v]) => v).forEach(([v, i], n) => tile.append(
@@ -106,13 +106,13 @@ function drawMap() {
 }
 // Where a player's next income comes from, one line per resource.
 function incomeSources(i) {
-  const s = state, kinds = {money:['market'], compute:['chips', 'energy'], talent:['talent']}, base = {money:2, compute:3, talent:3};
+  const s = state, kinds = {money:['market'], compute:['chips', 'energy'], talent:['talent']};
   return RES.map((res, k) => {
-    const held = s.regions.filter(r => r.owner === i && (isHome(r) ? res === 'compute' : kinds[res].includes(r.kind)));
-    const parts = [`${base[res]} for everyone`, ...held.map(r => `${!isHome(r) && r.kind === 'chips' ? 2 : 1} ${r.name}`)];
+    const held = s.regions.filter(r => r.owner === i && (isHome(r) || kinds[res].includes(r.kind)));
+    const parts = [...held.map(r => `${!isHome(r) && r.kind === 'chips' ? 2 : 1} ${r.name}`)];
     const more = s.regions.filter(r => r.owner !== i && !isHome(r) && kinds[res].includes(r.kind)).map(r => r.name);
     const row = el('div', '');
-    row.append(el('b', `${res[0].toUpperCase() + res.slice(1)} +${s.income[i][k]}: `), parts.join(' + ') + (s.war ? ', halved by war' : ''),
+    row.append(el('b', `${res[0].toUpperCase() + res.slice(1)} +${s.income[i][k]}: `), (parts.join(' + ') || 'no regions give this') + (s.war ? ', halved by war' : ''),
       el('small', `Get more by taking ${more.join(', ')}.`));
     return row;
   });
@@ -189,7 +189,7 @@ function drawBoard() {
     g.fillStyle = 'rgba(8,12,28,.85)'; g.beginPath(); g.roundRect(0, 0, 256, 104, 14); g.fill();
     g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 28px system-ui'; g.fillText(r.name, 128, 32, 244);
     g.font = '22px system-ui'; g.fillStyle = '#aeb9da'; const home = r.owner !== null && state.players[r.owner].home === r.id;
-    g.fillText(`${home ? 'home: +1 compute' : GIVES[r.kind]} · def ${r.stability}`, 128, 62, 244);
+    g.fillText(`${home ? 'home: +1 of each' : GIVES[r.kind]} · def ${r.stability}`, 128, 62, 244);
     const dep = r.dep.map((v, i) => [v, i]).filter(([v]) => v);
     dep.forEach(([v, i], n) => { g.fillStyle = state.players[i].color; g.font = 'bold 28px system-ui'; g.fillText(v, 128 + (n - (dep.length - 1) / 2) * 38, 95); });
     tag.tex.needsUpdate = true;
