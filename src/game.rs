@@ -21,8 +21,8 @@ const COOLING: i32 = 1;
 const REGIONS: [(&str, &str, i32, i32, &str); 23] = [
     ("can", "Canada", 14, 10, "talent"), ("usw", "US West", 9, 25, "talent"), ("use", "US East", 21, 26, "market"),
     ("mex", "Mexico", 14, 40, "talent"), ("and", "Andes", 22, 56, "talent"), ("bra", "Brazil", 32, 62, "market"),
-    ("uk", "Britain", 43, 15, "talent"), ("nor", "Nordics", 54, 8, "energy"), ("weu", "West Europe", 47, 27, "market"),
-    ("eeu", "East Europe", 57, 22, "talent"), ("naf", "North Africa", 47, 43, "market"), ("waf", "West Africa", 43, 57, "market"),
+    ("uk", "Britain", 43, 15, "market"), ("nor", "Nordics", 54, 8, "energy"), ("weu", "West Europe", 47, 27, "market"),
+    ("eeu", "East Europe", 57, 22, "talent"), ("naf", "North Africa", 47, 43, "talent"), ("waf", "West Africa", 43, 57, "market"),
     ("saf", "Southern Africa", 54, 72, "energy"), ("gul", "Gulf", 60, 43, "energy"), ("rus", "Russia", 71, 11, "energy"),
     ("cas", "Central Asia", 68, 28, "talent"), ("ind", "India", 70, 46, "market"), ("chn", "China", 79, 30, "market"),
     ("kor", "Korea", 88, 23, "chips"), ("jpn", "Japan", 97, 28, "chips"), ("twn", "Taiwan", 89, 42, "chips"),
@@ -731,7 +731,7 @@ mod tests {
         assert!(["use", "mex"].iter().any(|id| g.region(id).owner == Some(0)), "America has markets beside it");
         g.turn = 1;
         g.actions = 3;
-        let next_door = g.idx("naf");
+        let next_door = g.idx("uk");
         g.regions[next_door].owner = Some(0);
         g.players[1].money = 2;
         g.ai_step();
