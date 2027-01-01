@@ -23,7 +23,7 @@ There are always four countries. Any country without a person is played by the A
 
 ## Setup
 
-- Each country holds its home region. The other 19 regions are neutral.
+- Each country holds its home region. The other 20 regions are neutral.
 - Each country starts with 1 money, 1 chip and 1 talent, and stands at step 0.
 - Tension starts at 0.
 
@@ -34,7 +34,7 @@ Regions are neighbours if a dotted line joins them on the map: gold over land, b
 | Region gives | Each turn | Regions |
 | --- | --- | --- |
 | Talent | +1 talent | Canada, US West, Mexico, Andes, Britain, East Europe, Central Asia, Southeast Asia, Australia |
-| Market | +1 money | US East, Brazil, West Europe, West Africa, China, North Africa, India |
+| Market | +1 money | US East, Brazil, West Europe, West Africa, China, North Africa, India, Argentina |
 | Energy | +1 chip | Nordics, Southern Africa, Gulf, Russia |
 | Chips | +2 chips | Korea, Japan, Taiwan |
 

@@ -203,6 +203,16 @@ function eventCard() {
   return [group];
 }
 function dismissCard() { putAway = state.card.round; render(); }
+// On a wide screen it lies at the bottom left of the page, clear of the map.
+function drawCard() {
+  const [card] = small.matches ? [] : eventCard();
+  $('scene').classList.toggle('dealt', !!card);
+  if (!card) return $('card').replaceChildren();
+  const h = cardHeight(shownCard()), sheet = svg('svg', {viewBox:`0 0 ${CARD.w} ${h}`, width:CARD.w, height:h});
+  card.removeAttribute('transform');
+  sheet.append(card);
+  $('card').replaceChildren(sheet);
+}
 function drawMap() {
   const at = r => [r.x * 12.4 - 36, r.y * 10 - 34];
   const targets = clickable();
@@ -228,7 +238,7 @@ function drawMap() {
     return tile;
   });
   const map = svg('svg', {viewBox:'0 0 1240 765'});
-  map.append(svg('path', {d:LAND, class:'land'}), ...landRoutes(at), ...seaRoutes(at), ...tiles, ...eventCard());
+  map.append(svg('path', {d:LAND, class:'land'}), ...landRoutes(at), ...seaRoutes(at), ...tiles, ...(small.matches ? eventCard() : []));
   $('map').replaceChildren(map);
   return map;
 }
@@ -773,6 +783,7 @@ function asButton(b) {
 // On a small screen the page shows one section at a time.
 const small = matchMedia('(max-width:700px), (max-height:500px)');
 let xrButton = null, cardSeen = 0;
+small.addEventListener('change', () => state && render());
 function showTab(tab) {
   document.body.dataset.tab = tab;
   for (const b of $('tabs').children) b.className = b.dataset.tab === tab ? 'on' : '';
@@ -823,9 +834,13 @@ function render() {
   if (state.lobby) { $('status').replaceChildren(); $('buttons').replaceChildren(); }
   else { drawStatus(); drawActions(m.buttons.filter(b => !b.menu)); }
   $('log').replaceChildren();
-  if (state.lobby) { $('map').replaceChildren(); $('track').replaceChildren(); $('income').replaceChildren(); }
+  if (state.lobby) { $('map').replaceChildren(); $('track').replaceChildren(); $('income').replaceChildren(); $('card').replaceChildren(); $('scene').classList.remove('dealt'); }
   else {
-    drawHeadsetMap(drawMap());
+    // The headset has no page around its map, so its card stays on it.
+    const board = drawMap().cloneNode(true);
+    if (!small.matches) board.append(...eventCard());
+    drawHeadsetMap(board);
+    drawCard();
     drawFlatTrack();
     drawHeadset();
     $('log').append(...state.log.map(l => el('div', l)));

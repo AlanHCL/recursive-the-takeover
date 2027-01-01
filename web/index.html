@@ -22,6 +22,8 @@ button{background:#26325c;color:inherit;border:1px solid #42528c;border-radius:6
 button:disabled{opacity:.35;cursor:default}button.on{background:#4f6bd8}
 #log div{padding:2px 0;border-bottom:1px solid #222c50}
 #news{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px}#news section{height:128px;overflow:auto}#news h2{margin:0 0 4px}
+#card{display:none}#card svg{display:block;width:auto;height:auto;max-height:200px}
+.dealt #news{grid-template-columns:auto 1fr 1fr}.dealt #card{display:block}.dealt #news section{height:200px}.dealt #map svg{max-height:calc(100vh - 457px)}
 button .cost{margin-left:7px;white-space:nowrap}
 #splash .banner{display:block;width:100%;aspect-ratio:3/1;object-fit:cover;border-radius:14px;border:1px solid #2c3a6b;margin-bottom:18px}
 #side{display:flex;flex-direction:column;gap:9px;padding:0 14px 10px}
@@ -110,7 +112,7 @@ body:not([data-tab=actions]) #buttons,body:not([data-tab=map]) #map,body:not([da
 <symbol id="i-compute" viewBox="0 0 24 24"><path d="M8 1v4M12 1v4M16 1v4M8 19v4M12 19v4M16 19v4M1 8h4M1 12h4M1 16h4M19 8h4M19 12h4M19 16h4" stroke="#0e5c6b" stroke-width="2"/><rect x="4" y="4" width="16" height="16" rx="2" fill="#57d6ea" stroke="#0e5c6b" stroke-width="2"/><rect x="8.5" y="8.5" width="7" height="7" fill="#0e5c6b"/></symbol>
 </svg>
 <div id="scene"><div id="track"></div><div id="map"></div>
-<div id="news"><section><h2>What's happening</h2><div id="log" aria-live="polite"></div></section><section id="income"></section></div></div>
+<div id="news"><div id="card" aria-live="polite"></div><section><h2>What's happening</h2><div id="log" aria-live="polite"></div></section><section id="income"></section></div></div>
 <div id="side"><div class="strip"><img src="banner.svg" alt=""><h1>Recursive <span>The Takeover</span></h1><button id="options">Options</button></div><div id="status">Connecting…</div><div id="buttons"></div></div>
 <nav id="tabs" hidden><button data-tab="actions">Actions</button><button data-tab="map">Map</button><button data-tab="track">Track</button><button data-tab="news">News</button></nav>
 <div id="splash"><div class="card">

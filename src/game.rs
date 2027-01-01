@@ -18,9 +18,9 @@ const NEUTRAL: i32 = 1;
 const COOLING: i32 = 1;
 
 /// id, name, map x, map y, supplies
-const REGIONS: [(&str, &str, i32, i32, &str); 23] = [
+const REGIONS: [(&str, &str, i32, i32, &str); 24] = [
     ("can", "Canada", 14, 10, "talent"), ("usw", "US West", 9, 25, "talent"), ("use", "US East", 21, 26, "market"),
-    ("mex", "Mexico", 14, 40, "talent"), ("and", "Andes", 22, 56, "talent"), ("bra", "Brazil", 32, 62, "market"),
+    ("mex", "Mexico", 14, 40, "talent"), ("and", "Andes", 22, 56, "talent"), ("bra", "Brazil", 32, 62, "market"), ("arg", "Argentina", 28, 76, "market"),
     ("uk", "Britain", 43, 15, "talent"), ("nor", "Nordics", 54, 8, "energy"), ("weu", "West Europe", 47, 27, "market"),
     ("eeu", "East Europe", 57, 22, "talent"), ("naf", "North Africa", 47, 43, "market"), ("waf", "West Africa", 43, 57, "market"),
     ("saf", "Southern Africa", 54, 72, "energy"), ("gul", "Gulf", 60, 43, "energy"), ("rus", "Russia", 71, 11, "energy"),
@@ -28,7 +28,7 @@ const REGIONS: [(&str, &str, i32, i32, &str); 23] = [
     ("kor", "Korea", 88, 23, "chips"), ("jpn", "Japan", 97, 28, "chips"), ("twn", "Taiwan", 89, 42, "chips"),
     ("sea", "Southeast Asia", 81, 54, "talent"), ("aus", "Australia", 91, 73, "talent"),
 ];
-pub const LINKS: &str = "can-usw can-use usw-use usw-mex use-mex mex-and and-bra use-uk can-uk bra-waf uk-weu uk-nor nor-eeu weu-eeu weu-naf eeu-rus eeu-cas eeu-gul naf-waf naf-gul waf-saf saf-gul gul-cas gul-ind rus-cas rus-chn rus-kor cas-chn cas-ind ind-chn ind-sea chn-kor chn-twn chn-sea kor-jpn jpn-twn twn-sea sea-aus jpn-usw";
+pub const LINKS: &str = "can-usw can-use usw-use usw-mex use-mex mex-and and-bra use-uk can-uk bra-waf uk-weu uk-nor nor-eeu weu-eeu weu-naf eeu-rus eeu-cas eeu-gul naf-waf naf-gul waf-saf saf-gul gul-cas gul-ind rus-cas rus-chn rus-kor cas-chn cas-ind ind-chn ind-sea chn-kor chn-twn chn-sea kor-jpn jpn-twn twn-sea sea-aus jpn-usw bra-arg";
 /// country, home, colour
 const SEATS: [(&str, &str, &str); N] = [
     ("America", "usw", "#4f8cff"), ("Europe", "weu", "#b57bff"), ("China", "chn", "#ff5d5d"),
