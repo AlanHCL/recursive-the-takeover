@@ -823,7 +823,20 @@ function showSide(side) {
   markCard();
 }
 for (const b of $('sidetabs').children) b.onclick = () => showSide(b.dataset.side);
+// When your turn ends the news comes up. When you are wanted again the Actions tab calls for a click.
+let playing = null;
+function followTurn() {
+  if (state.lobby) { playing = null; return; }
+  const turn = `${state.round}:${state.turn}`;
+  if (playing && playing !== turn && state.phase === 'action') small.matches ? showTab('news') : showSide('news');
+  playing = state.phase === 'action' && state.mine.includes(state.turn) ? turn : null;
+}
+const wanted = () => !!state && !state.lobby && (state.phase === 'action' ? state.mine.includes(state.turn)
+  : state.phase === 'contain' && state.contain.waiting.some(i => state.mine.includes(i)));
 function markCard() {
+  const onNews = document.body.dataset.side === 'news', away = (document.body.dataset.tab || 'actions') !== 'actions';
+  $('sidetabs').firstElementChild.classList.toggle('call', wanted() && onNews);
+  $('tabs').querySelector('[data-tab=actions]').classList.toggle('call', wanted() && away);
   // A gold dot on News says there is a card not yet seen.
   const dealt = state && !state.lobby ? shownCard() : null, news = $('sidetabs').lastElementChild;
   $('sidetabs').hidden = !state || state.lobby;
@@ -882,6 +895,7 @@ function render() {
   drawSplash(m);
   placeXr();
   $('tabs').hidden = state.lobby;
+  followTurn();
   markCard();
   drawInvite();
   drawPanel(m);
