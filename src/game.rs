@@ -9,6 +9,8 @@ pub const N: usize = 5;
 /// The most a rival can bid in a cyber attack, and how many bid points it takes to knock one step off.
 pub const BID_MAX: i32 = 4;
 const PER_STEP: i32 = 4;
+/// Money each bid point costs, on top of 1 compute and 1 talent.
+const BID_MONEY: i32 = 2;
 const PUSH: i32 = 1;
 /// AI players expand until they hold this many regions, then research.
 const GROW: usize = 4;
@@ -398,8 +400,8 @@ impl Game {
         true
     }
 
-    /// What a seat can bid: each point costs 1 compute and 1 talent.
-    pub fn max_bid(&self, seat: usize) -> i32 { BID_MAX.min(self.players[seat].compute).min(self.players[seat].talent) }
+    /// What a seat can bid: each point costs 2 money, 1 compute and 1 talent.
+    pub fn max_bid(&self, seat: usize) -> i32 { let p = &self.players[seat]; BID_MAX.min(p.money / BID_MONEY).min(p.compute).min(p.talent) }
 
     /// Humans bid first, in any order. Returns false if this seat cannot make that bid.
     pub fn bid(&mut self, seat: usize, bid: i32) -> bool {
@@ -426,6 +428,7 @@ impl Game {
         }
         for &i in &rivals {
             let n = bids[&i];
+            self.players[i].money -= n * BID_MONEY;
             self.players[i].compute -= n;
             self.players[i].talent -= n;
             self.say(format!("{} bids {n}.", self.name(i)));
@@ -592,7 +595,7 @@ mod tests {
             g.players[0].progress = 9;
             g.players[0].compute = research_price(9);
             g.players[0].talent = research_price(9);
-            for p in &mut g.players[1..] { p.compute = 4; p.talent = 4; }
+            for p in &mut g.players[1..] { p.money = 8; p.compute = 4; p.talent = 4; }
             assert!(g.act(Action::Research, Target::None));
             assert!(!g.bid(1, 5), "four at most");
             for (n, &bid) in bids.iter().enumerate() { assert!(g.bid(n + 1, bid)); }

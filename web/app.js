@@ -56,9 +56,9 @@ function model() {
     const seat = s.contain.waiting.find(i => s.mine.includes(i));
     if (seat === undefined) lines.push('Waiting for the other players to bid…');
     else {
-      lines.push(`${label(s.players[seat])}: bid in secret. Each point costs 1 compute and 1 talent.`);
+      lines.push(`${label(s.players[seat])}: bid in secret. Each point costs 2 money, 1 compute and 1 talent.`);
       const q = s.players[seat];
-      for (let n = 0; n <= Math.min(4, q.compute, q.talent); n++) btn(`Bid ${n}`, () => send({type:'bid', seat, bid:n}), true, false, {compute:n, talent:n});
+      for (let n = 0; n <= Math.min(4, Math.floor(q.money / 2), q.compute, q.talent); n++) btn(`Bid ${n}`, () => send({type:'bid', seat, bid:n}), true, false, {money:2 * n, compute:n, talent:n});
     }
   } else if (!s.mine.includes(s.turn)) {
     lines.push(`${label(p)} is playing…`);

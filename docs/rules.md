@@ -130,7 +130,7 @@ Tension never goes above 10 or below 0. Once it reaches 10 in peacetime, an even
 When a country reaches step 10, the others get one last chance to stop it with a combined cyber attack.
 
 1. Players negotiate openly. No promise is binding.
-2. Each rival secretly bids 0 to 4 points. Each point costs 1 chip and 1 talent, so you can bid only what you can pay for.
+2. Each rival secretly bids 0 to 4 points. Each point costs 2 money, 1 chip and 1 talent, so you can bid only what you can pay for.
 3. All bids are revealed at once, and everyone pays their bid.
 4. Add the bids and divide by 4, ignoring any remainder. The leader moves back that many steps.
 
