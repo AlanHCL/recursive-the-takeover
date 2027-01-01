@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 pub const TOP: i32 = 10;
 /// How many countries play.
-pub const N: usize = 5;
+pub const N: usize = 4;
 /// The most a rival can bid in a cyber attack, and how many bid points it takes to knock one step off.
 pub const BID_MAX: i32 = 12;
 const PER_STEP: i32 = 4;
@@ -32,7 +32,7 @@ pub const LINKS: &str = "can-usw can-use usw-use usw-mex use-mex mex-and and-bra
 /// country, home, colour
 const SEATS: [(&str, &str, &str); N] = [
     ("America", "usw", "#4f8cff"), ("Europe", "weu", "#b57bff"), ("China", "chn", "#ff5d5d"),
-    ("India", "ind", "#ff9f40"), ("Brazil", "bra", "#f4d35e"),
+    ("Brazil", "bra", "#f4d35e"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -590,7 +590,7 @@ mod tests {
 
     #[test]
     fn every_four_points_bid_knock_a_step_off_the_leader() {
-        for (bids, steps) in [([3, 0, 0, 0], 0), ([2, 2, 0, 0], 1), ([2, 3, 1, 1], 1), ([4, 4, 4, 4], 4)] {
+        for (bids, steps) in [([3, 0, 0], 0), ([2, 2, 0], 1), ([2, 3, 2], 1), ([4, 4, 4], 3)] {
             let mut g = Game::new([true; N], 1);
             g.players[0].progress = 9;
             g.players[0].compute = research_price(9);
@@ -631,7 +631,7 @@ mod tests {
             g.players[0].progress = 3;
             for _ in 0..N { g.end_turn(); }
             let card = g.card.as_ref().unwrap();
-            assert_eq!(card.copied, [1, 2, 3, 4]);
+            assert_eq!(card.copied, [1, 2, 3]);
             if card.title == "Productivity increase" { assert!(card.changes.iter().all(|c| c.what != "step")); }
         }
     }

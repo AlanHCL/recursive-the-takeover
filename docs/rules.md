@@ -2,7 +2,7 @@
 
 Jan 1, 2027
 
-Five countries race to a self-improving AI. This is the rule book for the board game, and the web and headset versions follow it.
+Four countries race to a self-improving AI. This is the rule book for the board game, and the web and headset versions follow it.
 
 ## Goal
 
@@ -12,19 +12,18 @@ There is no round limit.
 
 ## Players
 
-There are always five countries. Any country without a person is played by the AI rule book, and is openly labelled as AI.
+There are always four countries. Any country without a person is played by the AI rule book, and is openly labelled as AI.
 
 | Country | Home region |
 | --- | --- |
 | America | US West |
 | Europe | West Europe |
 | China | China |
-| India | India |
 | Brazil | Brazil |
 
 ## Setup
 
-- Each country holds its home region. The other 18 regions are neutral.
+- Each country holds its home region. The other 19 regions are neutral.
 - Each country starts with 1 money, 1 chip and 1 talent, and stands at step 0.
 - Tension starts at 0.
 
@@ -53,7 +52,7 @@ There is no base income. You get only what your regions, buildings and track pos
 1. Collect your income.
 2. Take up to three actions. You may end your turn early.
 
-Countries take turns in the order in the table above. After all five, the round ends.
+Countries take turns in the order in the table above. After all four, the round ends.
 
 ## Actions
 
@@ -176,9 +175,9 @@ If two targets tie, roll to choose between them. AI countries raise loyalty only
 
 These come from 5,000 simulated games between AI players only, so people may play differently.
 
-- Games are long: a typical one takes about 21 rounds, which may be more than the hour we want.
-- War is meant to be rare, but it happens in about 8 or 9 games in 10.
-- The countries are uneven: in AI-only games Brazil wins about 4 games in 10 and India about 1 in 10.
+- Games are long: a typical one takes about 17 rounds, which may be more than the hour we want.
+- War is meant to be rare, but it happens in about 2 games in 3.
+- The countries are uneven: in AI-only games America wins about 4 games in 10 and Europe about 1 in 8.
 
 ## Ideas not in the game yet
 

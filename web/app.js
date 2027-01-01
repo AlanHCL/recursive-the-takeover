@@ -7,7 +7,7 @@ const NAMES = {invest:'Invest',university:'Build - University',fab:'Build - Fab'
 const GROUPS = {invest:'Territory', fortify:'Territory', attack:'Territory', university:'Grow', fab:'Grow', market:'Grow', research:'Grow',
   stealchips:'Rivals', stealtalent:'Rivals', sabotage:'Rivals', push:'Rivals'};
 const GIVES = {chips:'chips +2 compute',energy:'energy +1 compute',talent:'talent +1 talent',market:'market +1 money'};
-const SEATS = ['America','Europe','China','India','Brazil'];
+const SEATS = ['America','Europe','China','Brazil'];
 const $ = id => document.getElementById(id);
 let token = sessionStorage.getItem('takeoff');
 if (!token) { token = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'); sessionStorage.setItem('takeoff', token); }

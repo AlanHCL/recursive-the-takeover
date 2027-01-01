@@ -67,7 +67,7 @@ impl Room {
             Msg::Release { seat } if self.mine(token, seat) => {
                 if self.game.as_mut().map_or(true, |g| g.set_human(seat, false)) { self.seats[seat] = None; }
             }
-            // With nobody seated anyone may start, to watch five AI players.
+            // With nobody seated anyone may start, to watch four AI players.
             Msg::Start if self.game.is_none() && (seated || self.seats.iter().all(Option::is_none)) => {
                 let humans = std::array::from_fn(|i| self.seats[i].is_some());
                 self.game = Some(Game::new(humans, rand::random()));
