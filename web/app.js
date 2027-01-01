@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { VRButton } from './vendor/VRButton.js';
 
 const NAMES = {invest:'Invest',research:'Research',resist:'Resist',spy:'Spy',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
-const ICON = {chips:'chips',energy:'energy',talent:'talent',market:'market'};
+const GIVES = {chips:'chips: +2 compute',energy:'energy: +1 compute',talent:'talent: +1 talent',market:'market: +1 money'};
 const SEATS = ['America','Europe','China','India','Gulf States','Brazil'];
 const $ = id => document.getElementById(id);
 let token = sessionStorage.getItem('takeoff');
@@ -49,7 +49,9 @@ function model() {
   } else if (!s.mine.includes(s.turn)) {
     lines.push(`${label(p)} is playing…`);
   } else {
-    lines.push(`Your turn: ${label(p)} (${s.actions} actions left)`, `Money ${p.money}  Compute ${p.compute}  Talent ${p.talent}`);
+    const [m, c, t] = s.income[s.turn], n = s.prices[p.progress];
+    lines.push(`Your turn: ${label(p)} (${s.actions} actions left)`, `You hold: money ${p.money}, compute ${p.compute}, talent ${p.talent}`,
+      `Each turn you get: money +${m}, compute +${c}, talent +${t}`, `Research to step ${p.progress + 1} costs ${n} compute and ${n} talent`);
     if (picking) {
       const o = s.options.find(o => o.action === picking);
       lines.push(`${NAMES[picking]}: choose a target${o.targets.some(t => typeof t.target === 'string') ? ' (or click the map)' : ''}`);
@@ -115,11 +117,40 @@ function drawBoard() {
     const g = tag.g; g.clearRect(0, 0, 256, 104);
     g.fillStyle = 'rgba(8,12,28,.85)'; g.beginPath(); g.roundRect(0, 0, 256, 104, 14); g.fill();
     g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 28px system-ui'; g.fillText(r.name, 128, 32, 244);
-    g.font = '22px system-ui'; g.fillStyle = '#aeb9da'; g.fillText(`${ICON[r.kind]} · stability ${r.stability}`, 128, 62, 244);
+    g.font = '22px system-ui'; g.fillStyle = '#aeb9da'; const home = r.owner !== null && state.players[r.owner].home === r.id;
+    g.fillText(`${home ? 'home: +1 compute' : GIVES[r.kind]} · def ${r.stability}`, 128, 62, 244);
     const dep = r.dep.map((v, i) => [v, i]).filter(([v]) => v);
     dep.forEach(([v, i], n) => { g.fillStyle = state.players[i].color; g.font = 'bold 28px system-ui'; g.fillText(v, 128 + (n - (dep.length - 1) / 2) * 38, 95); });
     tag.tex.needsUpdate = true;
   }
+}
+
+// ---- breakthrough track, standing along the back of the board
+const track = canvasPlane(2048, 520, 2.3, .584);
+track.mesh.position.set(0, .26, -.9); track.mesh.rotation.x = -.35; track.mesh.visible = false; table.add(track.mesh);
+function drawTrack() {
+  const g = track.g, left = 300, step = (2048 - left - 20) / (state.top + 1);
+  track.mesh.visible = true;
+  g.fillStyle = '#141b33'; g.fillRect(0, 0, 2048, 520);
+  g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = 'bold 36px system-ui'; g.fillText('BREAKTHROUGH', 16, 50, left - 28);
+  g.fillStyle = '#aeb9da'; g.font = '26px system-ui'; g.fillText('price: compute + talent', 16, 100, left - 28);
+  for (let n = 0; n <= state.top; n++) {
+    const x = left + n * step;
+    g.fillStyle = n === state.top ? '#7a2230' : n % 2 ? '#1c2647' : '#222d54'; g.fillRect(x, 0, step - 4, 520);
+    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 44px system-ui'; g.fillText(n, x + step / 2, 52);
+    g.fillStyle = '#aeb9da'; g.font = '26px system-ui';
+    if (n) g.fillText(`${state.prices[n - 1]} + ${state.prices[n - 1]}`, x + step / 2, 98);
+  }
+  state.players.forEach((p, i) => {
+    const y = 148 + i * 66, x = left + p.progress * step + step / 2;
+    g.globalAlpha = p.out ? .3 : 1;
+    g.textAlign = 'left'; g.fillStyle = p.color; g.font = `${i === state.turn ? 'bold ' : ''}32px system-ui`;
+    g.fillText(`${label(p)}${p.human ? '' : ' (AI)'}${p.out ? ' out' : ''}`, 20, y + 11, left - 30);
+    g.fillRect(left, y - 3, x - left, 6); g.beginPath(); g.arc(x, y, 27, 0, 7); g.fill();
+    g.textAlign = 'center'; g.fillStyle = '#0b1020'; g.font = 'bold 30px system-ui'; g.fillText(p.progress, x, y + 11);
+    g.globalAlpha = 1;
+  });
+  track.tex.needsUpdate = true;
 }
 
 // ---- in-headset panel, drawn from the same model
@@ -132,7 +163,6 @@ function drawPanel(m) {
   g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = '34px system-ui';
   let y = 46;
   for (const l of m.lines) { g.fillText(l, 24, y, 976); y += 44; }
-  if (!state.lobby) state.players.forEach(p => { g.fillStyle = p.color; g.font = '26px system-ui'; g.fillText(`${label(p)}: step ${p.progress}${p.out ? ' (out)' : ''}`, 24, y, 976); y += 30; });
   const cols = m.buttons.length > 9 ? 2 : 1, w = cols === 2 ? 484 : 976, h = Math.min(64, (1000 - y) / Math.ceil(m.buttons.length / cols) - 8);
   m.buttons.forEach((b, n) => {
     const x = 24 + (n % cols) * 492, by = y + Math.floor(n / cols) * (h + 8);
@@ -149,15 +179,11 @@ function render() {
   const m = model();
   $('status').replaceChildren(...m.lines.map(l => el('div', l)));
   $('buttons').replaceChildren(...m.buttons.map(b => el('button', b.text, {onclick:b.fn, disabled:!b.on, className:b.hl ? 'on' : ''})));
-  $('players').replaceChildren(); $('log').replaceChildren();
+  $('log').replaceChildren();
+  track.mesh.visible = !state.lobby;
   if (!state.lobby) {
     drawBoard();
-    $('players').append(el('h2', 'Breakthrough track'), ...state.players.map(p => {
-      const row = el('div', '', {className:'row'}), dot = el('span', '', {className:'dot'});
-      dot.style.background = p.color;
-      row.append(dot, el('span', `${label(p)} ${p.progress}/${state.top}${p.human ? '' : ' · AI'}${p.out ? ' · out' : ''}`));
-      return row;
-    }));
+    drawTrack();
     $('log').append(...state.log.map(l => el('div', l)));
     if (state.mine.length === 0) $('buttons').append(el('button', 'Back to lobby', {onclick:() => send({type:'reset'}), disabled:state.players.some(p => p.human)}));
   }
@@ -197,8 +223,8 @@ function resize() {
   const {clientWidth:w, clientHeight:h} = $('scene');
   renderer.setSize(w, h); camera.aspect = w / h;
   // Pull the camera back until the whole table width fits.
-  const d = Math.max(2.1, 1.25 / (Math.tan(camera.fov * Math.PI / 360) * camera.aspect));
-  camera.position.set(0, .8 + d * .82, -1.3 + d * .57); camera.lookAt(0, .8, -1.3); camera.updateProjectionMatrix();
+  const d = Math.max(2.5, 1.3 / (Math.tan(camera.fov * Math.PI / 360) * camera.aspect));
+  camera.position.set(0, .8 + d * .82, -1.3 + d * .57); camera.lookAt(0, .9, -1.45); camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
 renderer.setAnimationLoop(() => renderer.render(scene, camera));

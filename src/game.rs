@@ -9,7 +9,6 @@ pub const TOP: i32 = 10;
 const HOME_TAKEOVER: i32 = 3;
 const PUSH: i32 = 1;
 const COOLING: i32 = 1;
-const RESEARCH: Cost = (0, 1, 1);
 
 /// id, name, map x, map y, supplies
 const REGIONS: [(&str, &str, i32, i32, &str); 23] = [
@@ -72,6 +71,11 @@ pub struct Game {
 /// money, compute, talent
 type Cost = (i32, i32, i32);
 
+/// Compute and talent (each) needed for the next step: 1 for steps 1-4, 2 for steps 5-8, 3 for the last two.
+pub fn research_price(progress: i32) -> i32 { PRICES[(progress.clamp(0, TOP - 1)) as usize] }
+const PRICES: [i32; 10] = [1, 1, 1, 1, 2, 2, 2, 2, 3, 3];
+const CHIP_COMPUTE: i32 = 2;
+
 impl Game {
     pub fn new(humans: [bool; 6], seed: u64) -> Game {
         let regions = REGIONS.iter().map(|&(id, name, x, y, kind)| Region { id, name, x, y, kind, owner: None, dep: [0; 6], stability: 3 }).collect();
@@ -112,7 +116,7 @@ impl Game {
     pub fn cost(&self, a: Action, t: &Target) -> Cost {
         match a {
             Action::Invest => (if self.players[self.turn].is_company { 1 } else { 2 }, 1, 0),
-            Action::Research => RESEARCH,
+            Action::Research => { let n = research_price(self.players[self.turn].progress); (0, n, n) }
             Action::Resist => {
                 let dep = match t { Target::Region(id) => { let r = self.region(id); Self::top_rival(r, self.turn).map_or(1, |j| r.dep[j]) } _ => 1 };
                 (2 + dep, 0, 1)
@@ -224,15 +228,21 @@ impl Game {
         let me = self.turn;
         self.actions = 3;
         self.researched = 0;
-        let (mut m, mut c, mut t) = (2, 1, 1);
-        for r in self.regions.iter().filter(|r| r.owner == Some(me)) {
+        let (m, c, t) = self.income(me);
+        let p = &mut self.players[me];
+        p.money += m; p.compute += c; p.talent += t;
+    }
+
+    /// What a seat collects at the start of its turn: money, compute, talent.
+    pub fn income(&self, i: usize) -> (i32, i32, i32) {
+        let (mut m, mut c, mut t) = (2, 3, 3);
+        for r in self.regions.iter().filter(|r| r.owner == Some(i)) {
             // Every home supplies compute, so no seat starts ahead.
-            if r.id == self.players[me].home { c += 1; continue; }
-            match r.kind { "market" => m += 1, "talent" => t += 1, _ => c += 1 }
+            if r.id == self.players[i].home { c += 1; continue; }
+            match r.kind { "market" => m += 1, "talent" => t += 1, "chips" => c += CHIP_COMPUTE, _ => c += 1 }
         }
         let div = if self.war { 2 } else { 1 };
-        let p = &mut self.players[me];
-        p.money += m / div; p.compute += c / div; p.talent += t / div;
+        (m / div, c / div, t / div)
     }
 
     pub fn end_turn(&mut self) {

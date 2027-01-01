@@ -44,7 +44,7 @@ Regions are mostly won by influence, not dice combat.
 - When a company’s dependence in a region passes its stability, the region flips to that company.
 - When this happens to a home country, the same player carries on as the company, with the country’s territory behind it.
 
-*(Proposed)* A home company needs less to take over its own country: dependence above 3, which is two investments. Every home region supplies compute, so no seat starts ahead.
+*(Proposed)* A home company needs less to take over its own country: dependence above 3, which is two investments. Every home region supplies compute, so no seat starts ahead. Each turn a player gets a base of 2 money, 3 compute and 3 talent, plus 1 per region held (2 compute for a chip region).
 
 A rival’s company that takes over a region takes that territory from you. You are eliminated only when you have no territories left.
 
@@ -75,7 +75,7 @@ Rivals can copy any technology except the final breakthrough, so no one gets far
 
 The breakthrough is step 10 on a public track, sized for a game of about an hour. *(All details below are proposed and need playtesting.)*
 
-- A research action costs 1 compute and 1 talent and moves a player up one step.
+- A research action moves a player up one step. It costs compute and talent, each: 1 for steps 1–4, 2 for steps 5–8 and 3 for steps 9–10.
 - A player can research at most twice a turn, so nobody can finish before round 5.
 - A player three or more steps behind the leader gets one free step each round, through copying.
 - Sabotage knocks a rival back one step.

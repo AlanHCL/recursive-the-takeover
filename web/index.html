@@ -9,11 +9,16 @@ h1{font-size:18px;margin:0 0 6px}h2{font-size:13px;margin:12px 0 4px;color:#9aa6
 button{background:#26325c;color:inherit;border:1px solid #42528c;border-radius:6px;padding:6px 10px;margin:0 4px 4px 0;cursor:pointer;font:inherit}
 button:disabled{opacity:.35;cursor:default}button.on{background:#4f6bd8}
 #log div{padding:2px 0;border-bottom:1px solid #222c50}
-.row{display:flex;gap:6px;align-items:center}.dot{width:10px;height:10px;border-radius:50%;flex:none}
+details p{margin:6px 0;color:#c5cde6}summary{cursor:pointer;margin-top:10px}
 @media(max-width:700px){body{flex-direction:column}#scene{flex:none;height:45vh}#side{width:100%;flex:1}}
 </style></head><body>
 <div id="scene"></div>
-<div id="side"><h1>Recursive: The Takeover</h1><div id="status">Connecting…</div><div id="buttons"></div><div id="players"></div><h2>Log</h2><div id="log"></div></div>
+<div id="side"><h1>Recursive: The Takeover</h1><div id="status">Connecting…</div><div id="buttons"></div><details open><summary><b>How to play</b></summary>
+<p>Race to step 10 on the track at the back of the board. You have 3 actions a turn.</p>
+<p><b>Compute and talent</b> pay for research, and it gets dearer as you climb. <b>Money</b> (with compute) pays for investing.</p>
+<p>Regions give you income each turn: chips +2 compute, energy +1 compute, talent +1 talent, market +1 money. Your home gives +1 compute.</p>
+<p><b>Def</b> (stability) is not a resource. It is how hard a region is to take: your dependence there must go above it. Each invest adds 2.</p>
+</details><h2>Log</h2><div id="log"></div></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module" src="app.js"></script>
 </body></html>

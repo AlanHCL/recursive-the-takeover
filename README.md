@@ -35,7 +35,8 @@ lost on a restart or redeploy, including when a free instance sleeps.
 ## Tuning (against AI-only games)
 
 - A home company takes over its country above 3 dependence (two investments).
-- Research costs 1 compute and 1 talent. Every home region supplies compute.
+- Research costs compute and talent, each: 1 for steps 1-4, 2 for steps 5-8, 3 for steps 9-10.
+- Base income is 2 money, 3 compute, 3 talent. Chip regions give 2 compute. Every home region supplies compute.
 - Raise tension is +1, and tension cools by 1 each round without a war.
 - AI order: defend, stop the leader, grow at home, research, take, attack, roll.
 
@@ -45,7 +46,7 @@ These are placeholders, not decisions:
 
 - Containment share: a quarter of each resource, rounded up.
 - A lone rival cannot bail.
-- Starting and base income, action costs, region stability (neutral 3, owned 4, home 5).
+- Starting resources, action costs, region stability (neutral 3, owned 4, home 5).
 - Investing adds 2 dependence; it reaches only regions next to yours (or your home).
 - One event per round. Tension resets to 4 after a war round.
 - After round 8, ties on regions go to the larger stockpile.

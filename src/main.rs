@@ -78,6 +78,7 @@ impl Room {
         }
         json!({"lobby": false, "mine": mine, "phase": phase, "contain": contain, "winner": winner, "options": options,
             "round": g.round, "rounds": ROUNDS, "top": TOP, "turn": g.turn, "actions": g.actions, "tension": g.tension, "war": g.war,
+            "income": (0..6).map(|i| g.income(i)).collect::<Vec<_>>(), "prices": (0..TOP).map(game::research_price).collect::<Vec<_>>(),
             "regions": g.regions, "players": g.players, "links": LINKS, "log": g.log})
     }
 }
