@@ -155,7 +155,7 @@ function seaRoutes(at) {
 // The event card is dealt onto the middle of the map, and stays until someone puts it away.
 const CARD = {w:178, scale:2};
 const EVENTS = {Breakthrough:['All furthest behind', 'move up one step.'], 'Chip embargo':['Everyone loses 1 chip.', 'Tension +2.'],
-  Scandal:['The leader loses', '2 money.'], Boom:['Everyone gains', '1 money.'], Summit:['Tension −2.', '']};
+  Scandal:['The leader loses', '2 money.'], 'Productivity increase':['Everyone gains', '1 money.'], Summit:['Tension −2.', '']};
 let putAway = 0;
 const lastCard = () => state.card && state.card.round === state.round - 1 ? state.card : null;
 const shownCard = () => lastCard()?.round === putAway ? null : lastCard();

@@ -325,7 +325,7 @@ impl Game {
                 if let Some(&i) = alive.iter().max_by_key(|&&i| self.players[i].progress) { self.players[i].money = (self.players[i].money - 2).max(0); }
                 self.say("Scandal: the leader loses 2 money.");
             }
-            3 => { for p in &mut self.players { p.money += 1; } self.say("Boom: everyone gains 1 money."); }
+            3 => { for p in &mut self.players { p.money += 1; } self.say("Productivity increase: everyone gains 1 money."); }
             _ => { self.tension = (self.tension - 2).max(0); self.say("Summit: tension -2."); }
         }
         self.tension = if due { 10 } else { self.tension.min(10) };
@@ -347,7 +347,7 @@ impl Game {
         }
         if was != self.tension { changes.push(Change { seat: None, what: "", text: format!("Tension {was} → {}", self.tension) }); }
         if fighting != self.war { changes.push(Change { seat: None, what: "", text: if self.war { "WAR begins" } else { "The war ends" }.into() }); }
-        let title = ["Breakthrough", "Chip embargo", "Scandal", "Boom", "Summit"][roll];
+        let title = ["Breakthrough", "Chip embargo", "Scandal", "Productivity increase", "Summit"][roll];
         self.card = Some(Card { round: self.round, title, changes, copied });
         self.taken = false;
         self.round += 1;
@@ -546,7 +546,7 @@ mod tests {
             assert_eq!(card.round, 1);
             let said = |i, what| card.changes.iter().any(|c| c.seat == Some(i) && c.what == what);
             match card.title {
-                "Boom" => assert!((0..6).all(|i| said(i, "money"))),
+                "Productivity increase" => assert!((0..6).all(|i| said(i, "money"))),
                 "Chip embargo" => assert!((0..6).all(|i| said(i, "compute"))),
                 "Breakthrough" => assert!((0..6).all(|i| said(i, "step")), "all six are level, so all move"),
                 _ => {}
@@ -562,7 +562,7 @@ mod tests {
             for _ in 0..6 { g.end_turn(); }
             let card = g.card.as_ref().unwrap();
             assert_eq!(card.copied, [1, 2, 3, 4, 5]);
-            if card.title == "Boom" { assert!(card.changes.iter().all(|c| c.what != "step")); }
+            if card.title == "Productivity increase" { assert!(card.changes.iter().all(|c| c.what != "step")); }
         }
     }
 

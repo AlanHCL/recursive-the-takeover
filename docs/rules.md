@@ -112,7 +112,7 @@ Draw it where everyone can see it, and say what changed.
 | 1 | Breakthrough | Every country tied for furthest behind moves up one step, though never to step 10 |
 | 2 | Chip embargo | Everyone loses 1 chip, and tension rises by 2 |
 | 3 | Scandal | The leader on the track loses 2 money |
-| 4 | Boom | Everyone gains 1 money |
+| 4 | Productivity increase | Everyone gains 1 money |
 | 5 | Summit | Tension falls by 2 |
 
 Tension never goes above 10 or below 0. Once it reaches 10 in peacetime, an event cannot stop the war.
