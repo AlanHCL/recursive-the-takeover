@@ -436,14 +436,36 @@ impl Game {
         self.end_turn();
     }
 
-    /// An AI builds at home if there is room, and only what it produces fewer than 6 of. False if it does not build.
+    /// How many links each region is from a seat's home, whoever holds the ones in between.
+    fn steps_from_home(&self, i: usize) -> Vec<i32> {
+        let mut steps = vec![i32::MAX; self.regions.len()];
+        let mut edge = vec![self.idx(self.players[i].home)];
+        steps[edge[0]] = 0;
+        let mut d = 0;
+        while !edge.is_empty() {
+            d += 1;
+            let mut next = vec![];
+            for &at in &edge {
+                for (a, b) in LINKS.split(' ').filter_map(|l| l.split_once('-')) {
+                    let (a, b) = (self.idx(a), self.idx(b));
+                    for (from, to) in [(a, b), (b, a)] {
+                        if from == at && steps[to] == i32::MAX { steps[to] = d; next.push(to); }
+                    }
+                }
+            }
+            edge = next;
+        }
+        steps
+    }
+
+    /// An AI builds as near home as there is room, and only what it produces fewer than 6 of. False if it does not build.
     fn build(&mut self, what: Action) -> bool {
         let (money, chips, talent) = self.income(self.turn);
         if match what { Action::Market => money, Action::Fab => chips, _ => talent } >= ENOUGH { return false; }
         let sites = self.targets(what);
         if sites.is_empty() { return false; }
-        let home = Target::Region(self.players[self.turn].home.into());
-        let t = if sites.contains(&home) { home } else { self.pick(sites, |_, _| 0) };
+        let steps = self.steps_from_home(self.turn);
+        let t = self.pick(sites, |g, t| match t { Target::Region(id) => -steps[g.idx(id)], _ => 0 });
         self.act(what, t)
     }
 
@@ -616,6 +638,18 @@ mod tests {
         g.players[0].progress = 9;
         g.war = true;
         assert_eq!(g.income(0).0, money_bonus(9), "the home's 1 money halves to nothing, the bonus stays");
+    }
+
+    #[test]
+    fn an_ai_builds_at_home_and_then_outwards() {
+        let mut g = Game::new([false; 6], 1);
+        g.players[0].money = 100;
+        for id in ["use", "uk"] { let r = g.idx(id); g.regions[r].owner = Some(0); }
+        for id in ["usw", "use", "uk"] {
+            g.actions = 3;
+            assert!(g.build(Action::Fab));
+            assert_eq!(g.region(id).fabs, 1, "{id} is next");
+        }
     }
 
     #[test]
