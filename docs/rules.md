@@ -149,16 +149,17 @@ For each AI action, take the first rule that applies.
 
 1. **Defend:** if a rival could take its home with one invest, raise its loyalty, if it is below 8.
 2. **Stop the leader:** if a rival is at step 9, sabotage that rival.
-**Before rules 3 and 4:** if the region it is about to invest in gives no money, and it can afford a Market and its home has no building, it builds a Market at home instead.
-
-3. **Expand:** while it holds fewer than 4 regions, invest in the region closest to flipping, preferring talent on a tie.
-4. **Take:** if it can flip a region now, invest there. Prefer chip regions and rivals' regions.
-5. **Build up:** if it can afford to and has room, build a Market if it has none, then a Fab if it has none, then a University if it has none. Build in the region nearest home that has room: home first, then its neighbours, then further out. Never build for a resource it already produces 6 or more of a turn.
-6. **Attack:** during a war, first finish off a weak rival: if one holding 3 regions or fewer is in reach, attack it as many times as it can pay for, weakest first. Otherwise seize one neighbouring region, at most once a turn, and only if it holds more talent than its next research step costs.
-7. **Research:** if it can afford to, and has not already done so twice this turn.
-8. **Build more:** if it can afford to and has room, build a Market while it earns fewer than 6 money a turn. Otherwise build a University if its talent income is lower than its chip income, or a Fab if not, only for a resource it produces fewer than 6 of. Build in the region nearest home that has room: home first, then its neighbours, then further out.
-9. **Save up:** money matters most. While it holds 4 or more regions, has room for a Market and has built none, it does not roll the die: the action is not used and it keeps its money.
-10. **Otherwise, roll the die.** If it cannot afford the result, the action is lost.
+3. **Home Market:** if it has no Market at home, build one there, if it can afford to and the home has no building.
+4. **Expand for income:** while it earns less than 5 money a turn, take a neutral market region next to it, if there is one.
+5. **Save for a Market:** if it earns less than 3 money a turn, has no Market and has room for one, build a Market if it can afford to. If it cannot, end the turn.
+6. **Expand:** while it holds fewer than 4 regions, invest in the region closest to flipping, preferring talent on a tie.
+7. **Take:** if it can flip a region now, invest there. Prefer chip regions and rivals' regions.
+8. **Build up:** if it can afford to and has room, build a Market if it has none, then a Fab if it has none, then a University if it has none. Build in the region nearest home that has room: home first, then its neighbours, then further out. Never build for a resource it already produces 6 or more of a turn.
+9. **Attack:** during a war, first finish off a weak rival: if one holding 3 regions or fewer is in reach, attack it as many times as it can pay for, weakest first. Otherwise seize one neighbouring region, at most once a turn, and only if it holds more talent than its next research step costs.
+10. **Research:** if it can afford to, and has not already done so twice this turn.
+11. **Build more:** if it can afford to and has room, build a Market while it earns fewer than 6 money a turn. Otherwise build a University if its talent income is lower than its chip income, or a Fab if not, only for a resource it produces fewer than 6 of. Build in the region nearest home that has room: home first, then its neighbours, then further out.
+12. **Save up:** money matters most. While it holds 4 or more regions, has room for a Market and has built none, it does not roll the die: the action is not used and it keeps its money.
+13. **Otherwise, roll the die.** If it cannot afford the result, the action is lost.
 
 | Roll | Action |
 | --- | --- |

@@ -103,6 +103,10 @@ const BUILD_COST: i32 = 5;
 const BUILD_MAX: i32 = 1;
 /// An AI stops building for a resource once it produces this much a turn.
 const ENOUGH: i32 = 6;
+/// Below this money income an AI takes any free market region beside it first.
+const WANTS_INCOME: i32 = 5;
+/// Below this money income, and with no Market, an AI stops spending until it can build one.
+const POOR: i32 = 3;
 /// An AI at war goes all out against a rival holding this many regions or fewer.
 const WEAK: usize = 3;
 
@@ -465,14 +469,6 @@ impl Game {
         steps
     }
 
-    /// Rather than expand into a region that brings no money, an AI first builds a Market at home, if it can.
-    fn market_at_home_instead(&mut self, expand: &Target) -> bool {
-        let home = Target::Region(self.players[self.turn].home.into());
-        let pays = matches!(expand, Target::Region(id) if self.region(id).kind == "market");
-        if pays || !self.targets(Action::Market).contains(&home) { return false; }
-        self.act(Action::Market, home)
-    }
-
     /// An AI builds as near home as there is room, and only what it produces fewer than 6 of. False if it does not build.
     fn build(&mut self, what: Action) -> bool {
         let (money, chips, talent) = self.income(self.turn);
@@ -496,10 +492,28 @@ impl Game {
         }
         let hot: Vec<Target> = self.targets(Action::Sabotage).into_iter().filter(|t| matches!(t, Target::Seat(j) if self.players[*j].progress >= TOP - 1)).collect();
         if !hot.is_empty() { let t = self.pick(hot, |_, _| 0); self.act(Action::Sabotage, t); return; }
+        // A Market at home comes first.
+        let home_t = Target::Region(self.players[me].home.into());
+        if self.region(self.players[me].home).markets == 0 && self.targets(Action::Market).contains(&home_t) { self.act(Action::Market, home_t); return; }
         let inv = self.targets(Action::Invest);
+        // Short of money, it takes a free market region beside it.
+        let money = self.income(me).0;
+        if money < WANTS_INCOME {
+            let paying: Vec<Target> = inv.iter().filter(|t| matches!(t, Target::Region(id) if { let r = self.region(id); r.owner.is_none() && r.kind == "market" && r.dep[me] + 2 > r.stability })).cloned().collect();
+            if !paying.is_empty() { let t = self.pick(paying, |_, _| 0); self.act(Action::Invest, t); return; }
+        }
+        // Poor and with no Market anywhere, it builds one as soon as it can, and until then ends its turn.
+        let has_market = self.regions.iter().any(|r| r.owner == Some(me) && r.markets > 0);
+        let room = self.regions.iter().any(|r| r.owner == Some(me) && r.markets + r.fabs + r.universities < BUILD_MAX);
+        if money < POOR && !has_market && room {
+            if !self.build(Action::Market) {
+                self.say(format!("{} saves up for a Market.", self.name(me)));
+                self.end_turn();
+            }
+            return;
+        }
         if self.owned(me) < GROW && !inv.is_empty() {
             let t = self.pick(inv, |g, t| match t { Target::Region(id) => { let r = g.region(id); (r.dep[me] - r.stability) * 10 + i32::from(r.kind == "talent") } _ => 0 });
-            if self.market_at_home_instead(&t) { return; }
             self.act(Action::Invest, t);
             return;
         }
@@ -511,7 +525,7 @@ impl Game {
         let flip: Vec<Target> = inv.iter().filter(|t| matches!(t, Target::Region(id) if { let r = self.region(id); r.dep[me] + 2 > r.stability })).cloned().collect();
         if !flip.is_empty() {
             let t = self.pick(flip, value);
-            if !self.market_at_home_instead(&t) { self.act(Action::Invest, t); }
+            self.act(Action::Invest, t);
             return;
         }
         // Build up before racing: one Market, then one Fab, then one University.
@@ -696,6 +710,8 @@ mod tests {
         for id in ["uk", "and"] { let r = g.idx(id); g.regions[r].owner = Some(1); }
         let r = g.idx("weu"); g.regions[r].owner = None;
         g.war = true;
+        let home = g.idx("usw");
+        g.regions[home].markets = 1;
         (g.players[0].money, g.players[0].compute, g.players[0].talent) = (4, 0, 2);
         g.ai_step();
         g.ai_step();
@@ -703,20 +719,31 @@ mod tests {
     }
 
     #[test]
-    fn an_ai_builds_a_market_at_home_before_expanding_for_no_money() {
+    fn an_ai_builds_a_market_at_home_first() {
         let mut g = Game::new([false; N], 1);
         g.players[0].money = BUILD_COST;
         g.ai_step();
-        let home = g.players[0].home;
-        let bought = g.region(home).markets;
-        let paid = g.regions.iter().any(|r| r.kind == "market" && r.dep[0] > 0 || r.owner == Some(0) && r.kind == "market" && r.id != home);
-        assert!(bought == 1 || paid, "a Market at home, unless it moved into a market region");
+        assert_eq!(g.region(g.players[0].home).markets, 1);
+    }
+
+    #[test]
+    fn a_poor_ai_takes_a_free_market_region_or_else_saves() {
+        let mut g = Game::new([false; N], 1);
+        g.ai_step();
+        assert!(["use", "mex"].iter().any(|id| g.region(id).owner == Some(0)), "America has markets beside it");
+        g.turn = 1;
+        g.actions = 3;
+        g.players[1].money = 2;
+        g.ai_step();
+        assert_eq!((g.turn, g.players[1].money), (2, 2), "Europe has none, so it ends its turn");
     }
 
     #[test]
     fn an_ai_with_no_market_saves_its_money_instead_of_rolling() {
         let mut g = Game::new([false; N], 1);
         for id in ["use", "can", "mex"] { let r = g.idx(id); g.regions[r].owner = Some(0); }
+        let home = g.idx("usw");
+        g.regions[home].fabs = 1;
         (g.players[0].money, g.players[0].compute, g.players[0].talent) = (3, 0, 0);
         for _ in 0..3 { g.ai_step(); }
         assert_eq!(g.players[0].money, 3, "nothing spent");
