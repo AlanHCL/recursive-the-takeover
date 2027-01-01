@@ -7,7 +7,6 @@ body{margin:0;background:#0b1020;color:#e8ecf8;font:14px system-ui,sans-serif;di
 .lane{display:grid;grid-template-columns:minmax(76px,130px) repeat(3,minmax(44px,70px)) repeat(11,minmax(0,1fr));gap:2px;margin-bottom:2px;align-items:stretch}
 .lane b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px}.lane.now b{text-decoration:underline}.lane.out{opacity:.4}.caption{font-size:12px;color:#9aa6c8;margin-bottom:3px}
 .num{text-align:center;font-weight:700;font-size:14px;white-space:nowrap}b.num{font-size:12px}.num small{font-weight:400;font-size:11px;color:#8fd6a8}
-#invite{color:#c5cde6}#invite small{display:block;word-break:break-all;color:#9aa6c8}
 #income div{margin-bottom:6px}#income small{display:block;color:#9aa6c8}
 .cell{background:#1c2647;border-radius:3px;text-align:center;min-height:18px;font-weight:700;color:#fff;text-shadow:0 0 3px #000}
 .cell small{display:block;font-weight:400;color:#c9d3f0;white-space:nowrap}.cell small .icon{width:12px;height:12px}
@@ -26,9 +25,24 @@ button:disabled{opacity:.35;cursor:default}button.on{background:#4f6bd8}
 #side header{display:flex;justify-content:space-between;align-items:start;gap:8px}
 button .cost{margin-left:7px;white-space:nowrap}
 #xr{position:fixed;right:14px;bottom:14px;z-index:3;background:#4f6bd8}
-#splash{position:fixed;inset:0;background:radial-gradient(circle at 50% 0,#22346b,#0b1020 70%);overflow:auto;display:flex;padding:20px;box-sizing:border-box;z-index:2}
-#splash .card{margin:auto;width:100%;max-width:520px;background:#141b33;border:1px solid #2c3a6b;border-radius:14px;padding:22px;box-sizing:border-box}
-#splash h1{font-size:28px;margin:0 0 12px;text-align:center}[hidden]{display:none!important}
+#splash{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 0,#1d2c5e,#0b1020 65%);overflow:auto;display:flex;padding:24px 16px;box-sizing:border-box;z-index:2}
+#splash .card{margin:auto;width:100%;max-width:440px;text-align:center}
+.title h1{font-size:40px;font-weight:800;letter-spacing:.01em;margin:0}.title p{margin:0}
+.title .sub{font-size:15px;letter-spacing:.42em;text-transform:uppercase;color:#8fa6e8;padding-left:.42em}
+.title .tag{color:#9aa6c8;margin-top:14px}
+#menu{margin-top:30px}#menu h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#9aa6c8;font-weight:600;margin:0 0 12px}
+#menu p{color:#9aa6c8;font-size:13px;margin:10px 0}
+.seats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#menu .seats button{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0;padding:16px 4px 10px;background:#151e3d;border:1px solid #27345f;border-radius:12px;transition:border-color .15s,background .15s}
+#menu .seats button:hover:enabled{background:#1c2750;border-color:#5a70b8}
+#menu .seats button.on{border-color:#7f9bff;background:#22305f;box-shadow:0 0 0 1px #7f9bff}
+.seats .flag{width:42px;height:28px;border-radius:3px}.seats small{font-size:11px;color:#9aa6c8;min-height:14px;line-height:14px}.seats button.on small{color:#b9c8ff}
+#menu>button{display:block;width:100%;margin:12px 0 0;padding:12px;border-radius:10px}
+#menu>button.on{background:#4f6bd8;border-color:#6f88ee;font-weight:600}
+#invite{margin-top:28px;padding-top:16px;border-top:1px solid #222c50;color:#7f8ab0;font-size:13px}#invite div{margin-bottom:6px}
+#splash button.link{background:none;border:0;color:#9fb4ff;padding:4px 10px;margin:0;font-size:13px}#splash button.link:hover{text-decoration:underline}
+#splash details{margin-top:10px;font-size:13px;line-height:1.5}#splash summary{color:#9fb4ff;margin:0}#splash details p{text-align:left}
+[hidden]{display:none!important}
 details p{margin:6px 0;color:#c5cde6}summary{cursor:pointer;margin-top:10px}
 @media(max-width:700px){body{flex-direction:column}#scene{flex:none;height:55vh}.cell small,.num small{display:none}#map svg{max-height:none}.lane{grid-template-columns:70px repeat(3,26px) repeat(11,minmax(0,1fr));gap:1px}b.num{font-size:13px}#side{width:100%;flex:1}#news{grid-template-columns:1fr}}
 </style></head><body>
@@ -49,10 +63,10 @@ details p{margin:6px 0;color:#c5cde6}summary{cursor:pointer;margin-top:10px}
 <div id="news"><section><h2>What's happening</h2><div id="log" aria-live="polite"></div></section><section id="income"></section></div></div>
 <div id="side"><header><h1>Recursive: The Takeover</h1><button id="options">Options</button></header><div id="status">Connecting…</div><div id="buttons"></div></div>
 <div id="splash"><div class="card">
-<h1>Recursive: The Takeover</h1>
+<header class="title"><h1>Recursive</h1><p class="sub">The Takeover</p><p class="tag">Six countries race to a self-improving AI.</p></header>
 <div id="menu">Connecting…</div>
-<h2>Game options</h2><div id="invite"></div>
-<details><summary><b>How to play</b></summary>
+<div id="invite"></div>
+<details><summary>How to play</summary>
 <p>Race to step 10 on the breakthrough track above the map. You have 3 actions a turn.</p>
 <p><b>Compute and talent</b> pay for research, and it gets dearer as you climb. <b>Money</b> (with compute) pays for investing.</p>
 <p><svg class="icon"><use href="#i-money"/></svg> money &nbsp; <svg class="icon"><use href="#i-compute"/></svg> compute &nbsp; <svg class="icon"><use href="#i-talent"/></svg> talent</p>

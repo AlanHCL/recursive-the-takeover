@@ -28,19 +28,19 @@ function model() {
   const s = state, lines = [], buttons = [];
   const btn = (text, fn, on = true, hl = false, cost) => buttons.push({text, fn, on, hl, cost});
   if (s.lobby) {
-    lines.push('Choose your seats. Empty seats are AI.');
     SEATS.forEach((n, i) => {
       const mine = s.mine.includes(i);
-      btn(mine ? `${n}: you (release)` : s.taken[i] ? `${n}: taken` : `Play ${n}`, () => send({type: mine ? 'release' : 'claim', seat: i}), mine || !s.taken[i], mine);
+      btn(n, () => send({type: mine ? 'release' : 'claim', seat: i}), mine || !s.taken[i], mine);
+      Object.assign(buttons.at(-1), {seat:i, note:mine ? 'You' : s.taken[i] ? 'Taken' : ''});
     });
-    btn(s.mine.length ? 'Start game' : 'Watch six AIs', () => send({type:'start'}), s.mine.length > 0 || !s.taken.some(Boolean));
+    btn(s.mine.length ? 'Start game' : 'Watch the AI play', () => send({type:'start'}), s.mine.length > 0 || !s.taken.some(Boolean), s.mine.length > 0);
     return {lines, buttons};
   }
   const p = s.players[s.turn];
   // Anyone without a seat can take one over from the AI.
   if (!s.mine.length && s.phase === 'action') {
     lines.push('You are watching. Use Options to take a seat.');
-    s.players.forEach((q, i) => { if (!s.taken[i] && !q.out) { btn(`Play ${q.country}`, () => { menuOpen = false; send({type:'claim', seat:i}); }); buttons.at(-1).menu = true; } });
+    s.players.forEach((q, i) => { if (!s.taken[i] && !q.out) { btn(q.country, () => { menuOpen = false; send({type:'claim', seat:i}); }); Object.assign(buttons.at(-1), {menu:true, seat:i, note:''}); } });
   }
   lines.push(`Round ${s.round}   Tension ${s.tension}/10${s.war ? '   WAR' : ''}`);
   if (s.war) lines.push('WAR: income is halved (rounded down), and Attack (2 money, 1 talent) seizes a neighbouring region outright. It ends after a full round with no region taken by attack.');
@@ -453,11 +453,13 @@ function drawPanel(m) {
     g.font = '30px system-ui';
     for (const b of list) {
       const label = g.measureText(b.text).width, costs = spends(b);
-      const w = Math.min(960, label + 44 + costs.reduce((sum, [, n]) => sum + g.measureText(n).width + 46, 0));
+      const flagged = b.flag === undefined ? 0 : 56;
+      const w = Math.min(960, flagged + label + 44 + costs.reduce((sum, [, n]) => sum + g.measureText(n).width + 46, 0));
       if (x + w > 992) { x = 32; y += 76; }
       g.fillStyle = b.hl ? '#4f6bd8' : '#26325c'; g.beginPath(); g.roundRect(x, y - 24, w, 64, 10); g.fill();
-      g.fillStyle = b.on ? '#fff' : '#66709a'; g.fillText(b.text, x + 22, y + 18, w - 40);
-      let at = x + 22 + label + 14;
+      if (flagged) art(g, `f-${b.flag}`, x + 18, y - 6, 42, 28);
+      g.fillStyle = b.on ? '#fff' : '#66709a'; g.fillText(b.text, x + 22 + flagged, y + 18, w - 40);
+      let at = x + 22 + flagged + label + 14;
       g.globalAlpha = b.on ? 1 : .4;
       for (const [res, n] of costs) {
         g.fillText(n, at, y + 18); at += g.measureText(n).width + 4;
@@ -477,8 +479,11 @@ function drawPanel(m) {
     text('Hold the wooden frame to move this screen, and press − or + on it to change its size.', 24, '#9aa6c8'); y += 20;
     // Whatever the web splash screen offers, the headset offers too.
     let row = [];
+    const asHit = e => ({text:e.querySelector('span:not(.cost)')?.textContent ?? e.textContent, flag:e.dataset.seat,
+      on:!e.disabled, hl:e.className === 'on', fn:() => e.click()});
     for (const e of $('menu').children) {
-      if (e.tagName === 'BUTTON') row.push({text:e.textContent, on:!e.disabled, hl:e.className === 'on', fn:() => e.click()});
+      if (e.tagName === 'BUTTON') row.push(asHit(e));
+      else if (e.className === 'seats') { buttons(row); row = []; buttons([...e.children].map(asHit)); }
       else { buttons(row); row = []; text(e.textContent); y += 24; }
     }
     buttons(row);
@@ -498,6 +503,19 @@ function drawPanel(m) {
 
 // ---- side panel
 function el(tag, text, attrs = {}) { const e = document.createElement(tag); e.textContent = text; Object.assign(e, attrs); return e; }
+// Countries to choose from, as flag tiles under one heading.
+function seatGrid(list) {
+  const grid = el('div', '', {className:'seats'});
+  grid.append(...list.map(b => {
+    const e = el('button', '', {onclick:b.fn, disabled:!b.on, className:b.hl ? 'on' : ''});
+    e.dataset.seat = b.seat; e.setAttribute('aria-pressed', b.hl);
+    const mark = svg('svg', {class:'flag', 'aria-hidden':'true'});
+    mark.append(svg('use', {href:`#f-${b.seat}`}));
+    e.append(mark, el('span', b.text), el('small', b.note));
+    return e;
+  }));
+  return grid;
+}
 // The splash screen holds everything about the game itself; the side panel only the player's moves.
 let menuOpen = false, greeted = false, ending = false;
 $('options').onclick = () => { menuOpen = true; ending = false; render(); };
@@ -512,11 +530,15 @@ function drawSplash(m) {
   const lobby = state.lobby;
   $('splash').hidden = !(lobby || menuOpen);
   $('options').hidden = lobby;
-  if (lobby) { $('menu').replaceChildren(...m.lines.map(l => el('p', l)), ...m.buttons.map(asButton)); return; }
+  if (lobby) {
+    $('menu').replaceChildren(el('h2', 'Choose your country'), seatGrid(m.buttons.filter(b => b.seat !== undefined)),
+      el('p', 'The AI plays any country nobody picks.'), ...m.buttons.filter(b => b.seat === undefined).map(asButton));
+    return;
+  }
   const items = [el('p', `A game is under way (round ${state.round}).`),
     el('button', 'Back to the game', {className:'on', onclick:() => { menuOpen = false; render(); }})];
   const seats = m.buttons.filter(b => b.menu);
-  if (seats.length) items.push(el('p', 'Take over a seat from the AI:'), ...seats.map(asButton));
+  if (seats.length) items.push(el('h2', 'Take over a country'), seatGrid(seats));
   for (const i of state.mine) items.push(el('button', `Hand ${state.players[i].country} to the AI`,
     {disabled:state.phase !== 'action', onclick:() => send({type:'release', seat:i})}));
   // Ending the game affects everyone in it, so it takes two presses.
@@ -544,10 +566,10 @@ function render() {
   drawPanel(m);
 }
 function drawInvite() {
-  const here = state.people === 1 ? 'Only you are here.' : `${state.people} browsers are here.`;
-  const copy = el('button', 'Copy invite link', {onclick:() => navigator.clipboard?.writeText(location.href).then(() => { copy.textContent = 'Copied'; })});
-  const fresh = el('button', 'New separate game', {onclick:() => { location.hash = newCode(); }});
-  $('invite').replaceChildren(el('div', `Game ${location.hash.slice(1)}. ${here}`), copy, fresh, el('small', location.href));
+  const here = state.people === 1 ? 'only you are here' : `${state.people} browsers are here`;
+  const copy = el('button', 'Copy invite link', {className:'link', onclick:() => navigator.clipboard?.writeText(location.href).then(() => { copy.textContent = 'Link copied'; })});
+  const fresh = el('button', 'New game', {className:'link', onclick:() => { location.hash = newCode(); }});
+  $('invite').replaceChildren(el('div', `Game ${location.hash.slice(1)} · ${here}`), copy, fresh);
 }
 
 // ---- input
