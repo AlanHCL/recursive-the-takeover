@@ -50,7 +50,7 @@ enum Msg {
     Start,
     Act { action: Action, target: Target },
     End,
-    Vote { seat: usize, commit: bool },
+    Bid { seat: usize, bid: i32 },
     Reset,
 }
 
@@ -80,13 +80,13 @@ impl Room {
                 let turn = self.game.as_ref().map(|g| g.turn);
                 if turn.is_some_and(|t| self.mine(token, t)) { if let Some(g) = &mut self.game { g.end_turn(); } }
             }
-            Msg::Vote { seat, commit } if self.mine(token, seat) => { if let Some(g) = &mut self.game { g.vote(seat, commit); } }
+            Msg::Bid { seat, bid } if self.mine(token, seat) => { if let Some(g) = &mut self.game { g.bid(seat, bid); } }
             Msg::Reset => { let all_ai = self.seats.iter().all(Option::is_none); if seated || all_ai { self.game = None; self.seats = Default::default(); } }
             _ => {}
         }
     }
 
-    /// What one client may see. Containment choices are never sent before they are all revealed.
+    /// What one client may see. Cyber attack bids are never sent before they are all revealed.
     fn view(&self, token: &str) -> Value {
         let mine: Vec<usize> = (0..6).filter(|&i| self.mine(token, i)).collect();
         let taken: Vec<bool> = self.seats.iter().map(Option::is_some).collect();
@@ -94,7 +94,7 @@ impl Room {
         let (phase, contain, winner) = match &g.phase {
             Phase::Action => ("action", Value::Null, None),
             Phase::Contain(c) => {
-                let waiting: Vec<usize> = c.rivals.iter().copied().filter(|&i| g.players[i].human && !c.choices.contains_key(&i)).collect();
+                let waiting: Vec<usize> = c.rivals.iter().copied().filter(|&i| g.players[i].human && !c.bids.contains_key(&i)).collect();
                 ("contain", json!({"leader": c.leader, "waiting": waiting}), None)
             }
             Phase::Over(w) => ("over", Value::Null, Some(*w)),

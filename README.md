@@ -51,8 +51,8 @@ restart or redeploy, including when a free instance sleeps. An empty game expire
 
 These are placeholders, not decisions:
 
-- Containment share: a quarter of each resource, rounded up.
-- A lone rival cannot bail.
+- An AI bids one less than its die roll (at most 4), as far as it can pay.
+- A cyber attack that lands ends the leader's turn.
 - Starting resources, action costs, region stability (neutral 3, owned 4, home 5).
 - Investing adds 2 dependence; it reaches only regions next to yours (or your home).
 - One event per round. Tension resets to 4 after a war round.

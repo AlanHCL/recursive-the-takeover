@@ -4,6 +4,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const TOP: i32 = 10;
+/// The most a rival can bid in a cyber attack, and how many bid points it takes to knock one step off.
+pub const BID_MAX: i32 = 4;
+const PER_STEP: i32 = 4;
 const PUSH: i32 = 1;
 /// AI players expand until they hold this many regions, then research.
 const GROW: usize = 4;
@@ -46,10 +49,9 @@ pub struct Player { pub country: &'static str, pub home: &'static str, pub color
 
 impl Player {
     pub fn label(&self) -> &'static str { self.country }
-    pub fn stock(&self) -> i32 { self.money + self.compute + self.talent }
 }
 
-pub struct Contain { pub leader: usize, pub rivals: Vec<usize>, pub choices: BTreeMap<usize, bool> }
+pub struct Contain { pub leader: usize, pub rivals: Vec<usize>, pub bids: BTreeMap<usize, i32> }
 
 pub enum Phase { Action, Contain(Contain), Over(usize) }
 
@@ -347,9 +349,9 @@ impl Game {
     fn start_containment(&mut self, leader: usize) {
         let rivals: Vec<usize> = (0..6).filter(|&i| i != leader && !self.players[i].out).collect();
         self.triggered += 1;
-        self.say(format!("{} reaches self-improvement. Containment vote!", self.name(leader)));
+        self.say(format!("{} reaches self-improvement. Cyber attack!", self.name(leader)));
         if rivals.is_empty() { return self.finish(leader, "nobody is left to contain it"); }
-        self.phase = Phase::Contain(Contain { leader, rivals, choices: BTreeMap::new() });
+        self.phase = Phase::Contain(Contain { leader, rivals, bids: BTreeMap::new() });
         self.resolve_if_ready();
     }
 
@@ -360,44 +362,44 @@ impl Game {
         true
     }
 
-    /// Humans choose first, in any order. Returns false if this seat has no choice to make.
-    pub fn vote(&mut self, seat: usize, commit: bool) -> bool {
-        let stock = self.players.get(seat).map_or(0, |p| p.stock());
+    /// What a seat can bid: each point costs 1 compute and 1 talent.
+    pub fn max_bid(&self, seat: usize) -> i32 { BID_MAX.min(self.players[seat].compute).min(self.players[seat].talent) }
+
+    /// Humans bid first, in any order. Returns false if this seat cannot make that bid.
+    pub fn bid(&mut self, seat: usize, bid: i32) -> bool {
+        if seat >= 6 || bid < 0 || bid > self.max_bid(seat) { return false; }
         let Phase::Contain(c) = &mut self.phase else { return false };
-        if !c.rivals.contains(&seat) || !self.players[seat].human || c.choices.contains_key(&seat) { return false; }
-        c.choices.insert(seat, commit && stock > 0);
+        if !c.rivals.contains(&seat) || !self.players[seat].human || c.bids.contains_key(&seat) { return false; }
+        c.bids.insert(seat, bid);
         self.resolve_if_ready();
         true
     }
 
     fn resolve_if_ready(&mut self) {
         let Phase::Contain(c) = &self.phase else { return };
-        if c.rivals.iter().any(|&i| self.players[i].human && !c.choices.contains_key(&i)) { return; }
-        let (leader, rivals, mut choices) = (c.leader, c.rivals.clone(), c.choices.clone());
+        if c.rivals.iter().any(|&i| self.players[i].human && !c.bids.contains_key(&i)) { return; }
+        let (leader, rivals, mut bids) = (c.leader, c.rivals.clone(), c.bids.clone());
         for &i in &rivals {
-            if !choices.contains_key(&i) {
-                let commits = self.d6() <= 4 && self.players[i].stock() > 0;
-                choices.insert(i, commits);
+            if !bids.contains_key(&i) {
+                // One less than the die, so 1 sits out and 5 or 6 bid the most.
+                let bid = (self.d6() as i32 - 1).min(self.max_bid(i));
+                bids.insert(i, bid);
             }
         }
-        for &i in &rivals { self.say(format!("{} {}.", self.name(i), if choices[&i] { "commits" } else { "BAILS" })); }
-        let bailers = rivals.iter().filter(|i| !choices[i]).count();
-        // With a single rival there is no free bail (the draft leaves this case open).
-        if bailers > usize::from(rivals.len() > 1) { return self.finish(leader, "containment failed"); }
-        let share = |v: i32| (v + 3) / 4;
-        for &i in rivals.iter().filter(|i| choices[i]) {
-            let p = &mut self.players[i];
-            p.money -= share(p.money); p.compute -= share(p.compute); p.talent -= share(p.talent);
+        for &i in &rivals {
+            let n = bids[&i];
+            self.players[i].compute -= n;
+            self.players[i].talent -= n;
+            self.say(format!("{} bids {n}.", self.name(i)));
         }
-        self.players[leader].out = true;
-        for r in &mut self.regions {
-            r.dep[leader] = 0;
-            if r.owner == Some(leader) { r.owner = None; r.dep = [0; 6]; }
-        }
-        self.refresh();
-        self.say(format!("Contained. {} is eliminated and its regions are neutral.", self.name(leader)));
+        let total: i32 = bids.values().sum();
+        let steps = total / PER_STEP;
+        if steps == 0 { return self.finish(leader, "the cyber attack failed"); }
+        self.players[leader].progress -= steps;
+        self.say(format!("Cyber attack of {total}: {} loses {steps} step{}.", self.name(leader), if steps == 1 { "" } else { "s" }));
         self.phase = Phase::Action;
-        if self.turn == leader || self.actions == 0 { self.end_turn(); }
+        // The attack also ends the leader's turn, so they cannot research straight back.
+        self.end_turn();
     }
 
     /// One action by the AI player rule book.
@@ -477,7 +479,7 @@ mod tests {
     #[test]
     fn ai_games_always_finish() {
         let (n, mut reached, mut wars, mut steps) = (5000, 0, 0, 0);
-        let (mut first, mut failed, mut wins) = (0, 0, [0; 6]);
+        let (mut first, mut failed, mut wins, mut attacks) = (0, 0, [0; 6], 0);
         let mut lengths = vec![];
         for seed in 0..n {
             let mut g = Game::new([false; 6], seed);
@@ -488,8 +490,9 @@ mod tests {
             first += at;
             last = g.round;
             lengths.push(last);
-            failed += u32::from(g.log.iter().any(|m| m.contains("containment failed")));
+            failed += u32::from(g.log.iter().any(|m| m.contains("the cyber attack failed")));
             if let Phase::Over(w) = g.phase { wins[w] += 1; }
+            attacks += g.triggered;
             assert!(matches!(g.phase, Phase::Over(_)), "seed {seed} did not finish");
             reached += u32::from(g.triggered > 0);
             wars += u32::from(war);
@@ -498,20 +501,25 @@ mod tests {
         let mut sorted = lengths.clone(); sorted.sort();
         println!("rounds to finish: median {}, 90th percentile {}, longest {}", sorted[sorted.len() / 2], sorted[sorted.len() * 9 / 10], sorted[sorted.len() - 1]);
         println!("games {n}: breakthrough in {reached}, war in {wars}, average final step {:.1}", steps as f64 / (n * 6) as f64);
-        println!("first breakthrough round {:.1}, leader won by failed containment {failed}, wins by seat {wins:?}", f64::from(first) / f64::from(reached.max(1)));
+        println!("cyber attacks per game {:.2}", f64::from(attacks) / n as f64);
+        println!("first breakthrough round {:.1}, leader won by a failed attack {failed}, wins by seat {wins:?}", f64::from(first) / f64::from(reached.max(1)));
     }
 
     #[test]
-    fn one_bailer_is_contained_two_are_not() {
-        for (bail, contained) in [(1, true), (2, false)] {
+    fn every_four_points_bid_knock_a_step_off_the_leader() {
+        for (bids, steps) in [([3, 0, 0, 0, 0], 0), ([2, 2, 0, 0, 0], 1), ([2, 3, 1, 0, 1], 1), ([4, 4, 4, 4, 4], 5)] {
             let mut g = Game::new([true; 6], 1);
             g.players[0].progress = 9;
             g.players[0].compute = research_price(9);
             g.players[0].talent = research_price(9);
+            for p in &mut g.players[1..] { p.compute = 4; p.talent = 4; }
             assert!(g.act(Action::Research, Target::None));
-            for seat in 1..6 { assert!(g.vote(seat, seat > bail)); }
-            assert_eq!(g.players[0].out, contained);
-            assert_eq!(matches!(g.phase, Phase::Over(0)), !contained);
+            assert!(!g.bid(1, 5), "four at most");
+            for (n, &bid) in bids.iter().enumerate() { assert!(g.bid(n + 1, bid)); }
+            assert!(!g.players[0].out);
+            assert_eq!(matches!(g.phase, Phase::Over(0)), steps == 0);
+            assert_eq!(g.players[0].progress, TOP - steps);
+            if steps > 0 { assert_eq!(g.turn, 1, "the leader's turn is over"); }
         }
     }
 
@@ -607,6 +615,6 @@ mod tests {
         let mut g = Game::new([true; 6], 1);
         assert!(!g.act(Action::Invest, Target::Region("aus".into())));
         assert!(!g.act(Action::Attack, Target::Region("use".into())));
-        assert!(!g.vote(1, true));
+        assert!(!g.bid(1, 0));
     }
 }

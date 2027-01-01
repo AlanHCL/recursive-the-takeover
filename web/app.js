@@ -52,13 +52,13 @@ function model() {
     lines.push(`${label(s.players[s.winner])} wins!`);
     btn('New game', () => send({type:'reset'}));
   } else if (s.phase === 'contain') {
-    lines.push(`${label(s.players[s.contain.leader])} reached self-improvement!`, 'At most one rival can bail.');
+    lines.push(`${label(s.players[s.contain.leader])} reached self-improvement!`, 'Every 4 points bid knocks them back a step.');
     const seat = s.contain.waiting.find(i => s.mine.includes(i));
-    if (seat === undefined) lines.push('Waiting for the other players to choose…');
+    if (seat === undefined) lines.push('Waiting for the other players to bid…');
     else {
-      lines.push(`${label(s.players[seat])}: choose in secret.`);
-      btn('Commit a quarter', () => send({type:'vote', seat, commit:true}));
-      btn('Bail', () => send({type:'vote', seat, commit:false}));
+      lines.push(`${label(s.players[seat])}: bid in secret. Each point costs 1 compute and 1 talent.`);
+      const q = s.players[seat];
+      for (let n = 0; n <= Math.min(4, q.compute, q.talent); n++) btn(`Bid ${n}`, () => send({type:'bid', seat, bid:n}), true, false, {compute:n, talent:n});
     }
   } else if (!s.mine.includes(s.turn)) {
     lines.push(`${label(p)} is playing…`);
@@ -559,7 +559,7 @@ function drawStatus() {
   const shown = s.phase === 'over' ? s.winner : s.turn;
   const turn = el('div', '', {className:'turn'}), who = el('div', '');
   turn.style.setProperty('--seat', s.players[shown].color);
-  who.append(el('small', s.phase === 'over' ? 'Winner' : s.phase === 'contain' ? 'Containment' : mine ? 'Your turn' : 'Now playing'),
+  who.append(el('small', s.phase === 'over' ? 'Winner' : s.phase === 'contain' ? 'Cyber attack' : mine ? 'Your turn' : 'Now playing'),
     el('b', label(s.players[s.phase === 'contain' ? s.contain.leader : shown])));
   turn.append(flag(s.phase === 'contain' ? s.contain.leader : shown), who);
   if (mine && s.phase === 'action') {
@@ -585,9 +585,9 @@ function drawStatus() {
   else if (s.tension >= 10) notice('War starts next round.');
   if (s.phase === 'over') notice(`${label(s.players[s.winner])} wins!`);
   else if (s.phase === 'contain') {
-    notice(`${label(s.players[s.contain.leader])} reached self-improvement. At most one rival can bail.`);
+    notice(`${label(s.players[s.contain.leader])} reached self-improvement. Every 4 points bid knocks them back a step.`);
     const voter = s.contain.waiting.find(i => s.mine.includes(i));
-    hint(voter === undefined ? 'Waiting for the other players to choose…' : `${label(s.players[voter])}: choose in secret.`);
+    hint(voter === undefined ? 'Waiting for the other players to bid…' : `${label(s.players[voter])}: bid in secret.`);
   } else if (!s.mine.length) hint('You are watching. Use Options to take a country.');
   else if (!mine) hint(`Waiting for ${label(p)}…`);
   else if (picking) hint(`${NAMES[picking]}: choose a target${s.options.find(o => o.action === picking).targets.some(t => typeof t.target === 'string') ? ', here or on the map' : ''}.`);

@@ -6,7 +6,7 @@ Six countries race to a self-improving AI. This is the rule book for the board g
 
 ## Goal
 
-Be the first to step 10 on the breakthrough track and survive the containment vote. You also win if you are the only country left.
+Be the first to step 10 on the breakthrough track and survive the cyber attack. You also win if you are the only country left.
 
 There is no round limit.
 
@@ -125,24 +125,25 @@ Tension never goes above 10 or below 0. Once it reaches 10 in peacetime, an even
 - Events do not change tension.
 - The war ends at the end of a round in which no region was taken by attack. Tension drops to 6, before that round's event.
 
-## Containment
+## The cyber attack
 
-When a country reaches step 10, the others get one last chance to stop it.
+When a country reaches step 10, the others get one last chance to stop it with a combined cyber attack.
 
 1. Players negotiate openly. No promise is binding.
-2. Each rival secretly chooses to **commit** or **bail**.
-3. All choices are revealed at once.
+2. Each rival secretly bids 0 to 4 points. Each point costs 1 chip and 1 talent, so you can bid only what you can pay for.
+3. All bids are revealed at once, and everyone pays their bid.
+4. Add the bids and divide by 4, ignoring any remainder. The leader moves back that many steps.
 
-| Rivals who bail | Result |
+| Total bid | The leader |
 | --- | --- |
-| None, or one | The leader is contained |
-| Two or more | The leader wins |
+| 0 to 3 | Wins |
+| 4 to 7 | Moves back 1 step |
+| 8 to 11 | Moves back 2 steps |
+| 12 to 15 | Moves back 3 steps |
+| 16 to 19 | Moves back 4 steps |
+| 20 | Moves back 5 steps |
 
-If only one rival is left, that rival must commit to contain the leader.
-
-Each rival who commits pays a quarter of each resource, rounded up. A bailer pays nothing. A rival with no resources counts as bailing.
-
-A contained leader is eliminated. Their regions become neutral, their points are removed, and play continues.
+An attack that lands also ends the leader's turn. Nobody is eliminated, and play continues.
 
 ## AI player rule book
 
@@ -165,11 +166,11 @@ For each AI action, take the first rule that applies.
 
 If two targets tie, roll to choose between them. AI countries never raise loyalty.
 
-**Containment:** each AI rival rolls once, after the people have chosen. On 1 to 4 it commits, and on 5 or 6 it bails.
+**Cyber attack:** each AI rival rolls once, after the people have bid, and bids one less than the roll: a 1 bids nothing, and a 5 or 6 bids 4. It bids less if it cannot pay.
 
 ## In the box
 
-*(Proposed)* Map board, region and point tokens, loyalty and building tokens, resource counters, a track marker for each country, a tension marker, a commit card and a bail card for each country, one six-sided die and this rule book.
+*(Proposed)* Map board, region and point tokens, loyalty and building tokens, resource counters, a track marker for each country, a tension marker, bid cards numbered 0 to 4 for each country, one six-sided die and this rule book.
 
 ## Open questions
 
