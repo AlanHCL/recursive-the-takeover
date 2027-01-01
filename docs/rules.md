@@ -74,7 +74,7 @@ Rivals can copy any technology except the final breakthrough, so no one gets far
 
 The breakthrough is step 10 on a public track, sized for a game of about an hour. *(All details below are proposed and need playtesting.)*
 
-- A research action moves a player up one step. It costs compute and talent, each: 1 for steps 1–7 and 2 for steps 8–10.
+- A research action moves a player up one step. It costs compute and talent, each: 1 for steps 1–3, 2 for steps 4–7 and 3 for steps 8–10.
 - A player can research at most twice a turn, so nobody can finish before round 5.
 - A player three or more steps behind the leader gets one free step each round, through copying.
 - Sabotage knocks a rival back one step.

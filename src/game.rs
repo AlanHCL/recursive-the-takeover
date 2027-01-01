@@ -72,9 +72,9 @@ pub struct Game {
 /// money, compute, talent
 type Cost = (i32, i32, i32);
 
-/// Compute and talent (each) needed for the next step: 1 for steps 1-7, 2 for steps 8-10.
+/// Compute and talent (each) needed for the next step: 1 for steps 1-3, 2 for steps 4-7, 3 for steps 8-10.
 pub fn research_price(progress: i32) -> i32 { PRICES[(progress.clamp(0, TOP - 1)) as usize] }
-const PRICES: [i32; 10] = [1, 1, 1, 1, 1, 1, 1, 2, 2, 2];
+const PRICES: [i32; 10] = [1, 1, 1, 2, 2, 2, 2, 3, 3, 3];
 const CHIP_COMPUTE: i32 = 2;
 
 impl Game {
@@ -431,6 +431,8 @@ mod tests {
         for (bail, contained) in [(1, true), (2, false)] {
             let mut g = Game::new([true; 6], 1);
             g.players[0].progress = 9;
+            g.players[0].compute = research_price(9);
+            g.players[0].talent = research_price(9);
             assert!(g.act(Action::Research, Target::None));
             for seat in 1..6 { assert!(g.vote(seat, seat > bail)); }
             assert_eq!(g.players[0].out, contained);

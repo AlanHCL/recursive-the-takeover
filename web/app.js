@@ -163,10 +163,14 @@ function drawFlatTrack() {
   head.append(el('b', 'Player'), ...RES.map(r => { const h = el('b', '', {className:'num'}); h.append(icon(r)); return h; }),
     ...Array.from({length:state.top + 1}, (_, n) => {
       const cell = el('span', String(n), {className:'cell'});
-      if (n) cell.append(el('small', `${state.prices[n - 1]}+${state.prices[n - 1]}`));
+      if (n) for (const res of ['compute', 'talent']) {
+        const line = el('small', String(state.prices[n - 1]));
+        line.append(icon(res));
+        cell.append(line);
+      }
       return cell;
     }));
-  $('track').replaceChildren(el('div', 'Held now (and gained each turn) · Breakthrough track (price: compute + talent)', {className:'caption'}), head,
+  $('track').replaceChildren(el('div', 'Held now (and gained each turn) · Breakthrough track, with the price of each step', {className:'caption'}), head,
     ...state.players.map((p, i) => {
       const lane = el('div', '', {className:`lane${i === state.turn ? ' now' : ''}${p.out ? ' out' : ''}`});
       const name = el('b', `${label(p)}${p.human ? '' : ' (AI)'}${p.out ? ' out' : ''}`); name.style.color = p.color; name.prepend(flag(i));

@@ -38,7 +38,7 @@ restart or redeploy, including when a free instance sleeps. An empty game expire
 ## Tuning (against AI-only games)
 
 - The company takeover of a home country is parked for now. Investing costs 1 money and 1 compute.
-- Research costs compute and talent, each: 1 for steps 1-7, 2 for steps 8-10.
+- Research costs compute and talent, each: 1 for steps 1-3, 2 for steps 4-7, 3 for steps 8-10.
 - No base income: you get what your regions give. A home gives 1 money, 1 compute and 1 talent; chip regions give 2 compute. Players start holding 1 of each.
 - Neutral regions have no loyalty, so one invest takes them. Canada, Andes, Central Asia and Australia supply talent.
 - Raise tension is +1, and tension cools by 1 each round without a war.
