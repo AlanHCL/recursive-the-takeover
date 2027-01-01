@@ -1,6 +1,5 @@
 // Thin client: draws the server's state and sends what the player clicked.
 import * as THREE from 'three';
-import { VRButton } from './vendor/VRButton.js';
 import { LAND } from './land.js';
 
 const NAMES = {invest:'Invest',research:'Research',resist:'Resist',spy:'Spy',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
@@ -199,11 +198,14 @@ function drawFlatTrack() {
   $('income').replaceChildren(...(who === undefined ? [] : [el('h2', `Where ${label(state.players[who])}'s income comes from`), ...incomeSources(who)]));
 }
 
-// ---- headset view: the web page's layout on a wall in front of you
-const renderer = new THREE.WebGLRenderer({antialias:true});
+// ---- headset view: a wooden table in your own room, with the web page's contents on it
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.xr.enabled = true;
-const scene = new THREE.Scene(); scene.background = new THREE.Color('#0b1020');
+// Without pass-through there is no room to see, so a plain dark one is drawn.
+const scene = new THREE.Scene(), dark = new THREE.Color('#0b1020'); scene.background = dark;
+scene.add(new THREE.HemisphereLight('#fff6e8', '#4a3a2a', 2.2));
+const sun = new THREE.DirectionalLight('#ffffff', 1.2); sun.position.set(.6, 2.5, .8); scene.add(sun);
 const camera = new THREE.PerspectiveCamera(45, 1, .05, 50);
 
 function canvasPlane(w, h, mw, mh) {
@@ -213,11 +215,48 @@ function canvasPlane(w, h, mw, mh) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), new THREE.MeshBasicMaterial({map:tex, toneMapped:false}));
   return {mesh, g:c.getContext('2d'), tex, w, h};
 }
-// Track on top, map in the middle, news underneath, as on the web page.
-const board = new THREE.Group(); board.position.set(0, 1.3, -1.6); board.rotation.x = -.1; board.visible = false; scene.add(board);
+// The map lies on a sloped table. The track and the news stand behind it on a backboard.
+// Heights are in metres above the floor.
+function woodGrain() {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d'); g.fillStyle = '#8a5a33'; g.fillRect(0, 0, 512, 512);
+  // A fixed pseudo-random sequence, so the table looks the same every time.
+  let seed = 7; const next = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let n = 0; n < 220; n++) {
+    const y = next() * 512, wave = next() * 6, phase = next() * 7;
+    g.strokeStyle = next() < .55 ? `rgba(60,32,14,${.12 + next() * .3})` : `rgba(190,140,90,${.08 + next() * .2})`;
+    g.lineWidth = 1 + next() * 3; g.beginPath();
+    for (let x = 0; x <= 512; x += 16) g.lineTo(x, y + Math.sin(x / 512 * Math.PI * 2 + phase) * wave);
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
+const wood = new THREE.MeshStandardMaterial({map:woodGrain(), roughness:.65});
+function plank(parent, w, h, d, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood); m.position.set(x, y, z); parent.add(m); return m;
+}
+const board = new THREE.Group(); board.visible = false; scene.add(board);
 const track = canvasPlane(2048, 420, 1.8, .369), map = canvasPlane(2480, 1530, 1.8, 1.11), news = canvasPlane(2048, 420, 1.8, .369);
-track.mesh.position.y = .75; news.mesh.position.y = -.75;
-board.add(track.mesh, map.mesh, news.mesh);
+
+const SLOPE = .52, FRONT = {y:.8, z:-.6}, DEPTH = 1.23;  // slope in radians, about 30 degrees
+const back = {y:FRONT.y + DEPTH * Math.sin(SLOPE), z:FRONT.z - DEPTH * Math.cos(SLOPE)};
+const top = new THREE.Group(); top.position.set(0, (FRONT.y + back.y) / 2, (FRONT.z + back.z) / 2); top.rotation.x = SLOPE; board.add(top);
+plank(top, 1.96, .05, DEPTH, 0, -.025, 0);
+plank(top, 1.96, .045, .04, 0, .01, DEPTH / 2 + .01);             // lip along the front edge
+map.mesh.rotation.x = -Math.PI / 2; map.mesh.position.y = .002; top.add(map.mesh);
+
+const wall = back.z - .025;
+plank(board, 1.96, .88, .05, 0, back.y + .4, wall);
+plank(board, 2.02, .05, .09, 0, back.y + .865, wall);              // top rail
+news.mesh.position.set(0, back.y + .215, wall + .027); track.mesh.position.set(0, back.y + .62, wall + .027);
+board.add(news.mesh, track.mesh);
+for (const x of [-.9, .9]) {
+  plank(board, .09, FRONT.y - .03, .09, x, (FRONT.y - .03) / 2, FRONT.z - .08);
+  plank(board, .09, back.y - .11, .09, x, (back.y - .11) / 2, back.z + .08);   // stops below the slope
+  plank(board, .05, .07, FRONT.z - back.z - .16, x, .25, (FRONT.z + back.z) / 2);
+}
 
 // The flags and resource icons from index.html, as images a canvas can draw.
 const ART = {};
@@ -314,7 +353,7 @@ let hits = [], howTo = false;
 function drawPanel(m) {
   const splash = !$('splash').hidden, g = panel.g; hits = [];
   board.visible = !splash;
-  panel.mesh.position.set(splash ? 0 : 1.48, 1.3, splash ? -1.5 : -1.2); panel.mesh.rotation.y = splash ? 0 : -.6;
+  panel.mesh.position.set(splash ? 0 : 1.42, splash ? 1.35 : 1.4, splash ? -1.5 : -1.05); panel.mesh.rotation.y = splash ? 0 : -.7;
   clear(panel, '#141b33');
   g.fillStyle = '#fff'; g.font = 'bold 46px system-ui';
   let y = wrap(g, 'Recursive: The Takeover', 32, 66, 960, 54) + 4;
@@ -428,9 +467,26 @@ for (let i = 0; i < 2; i++) {
   });
   scene.add(c);
 }
-renderer.xr.addEventListener('sessionstart', () => { panel.mesh.visible = true; });
-renderer.xr.addEventListener('sessionend', () => { panel.mesh.visible = false; });
-navigator.xr?.isSessionSupported('immersive-vr').then(ok => { if (ok) document.body.append(VRButton.createButton(renderer)); });
+// Pass-through (immersive-ar) where the headset has it, otherwise plain VR.
+async function offerHeadset() {
+  const can = mode => navigator.xr?.isSessionSupported(mode).catch(() => false);
+  const mode = await can('immersive-ar') ? 'immersive-ar' : await can('immersive-vr') ? 'immersive-vr' : null;
+  if (!mode) return;
+  const enter = mode === 'immersive-ar' ? 'Enter mixed reality' : 'Enter VR';
+  const button = el('button', enter, {id:'xr'});
+  let session = null;
+  button.onclick = async () => {
+    if (session) return session.end();
+    session = await navigator.xr.requestSession(mode, {optionalFeatures:['local-floor']});
+    session.addEventListener('end', () => { session = null; button.textContent = enter; scene.background = dark; panel.mesh.visible = false; });
+    scene.background = session.environmentBlendMode === 'opaque' ? dark : null;
+    panel.mesh.visible = true; button.textContent = 'Leave the headset view';
+    renderer.xr.setReferenceSpaceType('local-floor');
+    await renderer.xr.setSession(session);
+  };
+  document.body.append(button);
+}
+offerHeadset();
 
 renderer.setAnimationLoop(() => renderer.render(scene, camera));
 connect();
