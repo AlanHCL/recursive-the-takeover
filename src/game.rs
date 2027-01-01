@@ -311,8 +311,10 @@ impl Game {
         let roll = self.rng.random_range(0..5);
         match roll {
             0 => {
-                if let Some(&i) = alive.iter().min_by_key(|&&i| self.players[i].progress) { self.players[i].progress += 1; }
-                self.say("Breakthrough: the player furthest behind moves up one step.");
+                // Everyone level in last place moves. Step 10 can only be reached by research.
+                let last = alive.iter().map(|&i| self.players[i].progress).min().unwrap_or(0);
+                for &i in &alive { if self.players[i].progress == last && last < TOP - 1 { self.players[i].progress += 1; } }
+                self.say("Breakthrough: every player furthest behind moves up one step.");
             }
             1 => {
                 for p in &mut self.players { p.compute = (p.compute - 1).max(0); }
@@ -536,7 +538,7 @@ mod tests {
             match card.title {
                 "Boom" => assert!((0..6).all(|i| said(i, "money"))),
                 "Chip embargo" => assert!((0..6).all(|i| said(i, "compute"))),
-                "Breakthrough" => assert_eq!(card.changes.iter().filter(|c| c.what == "step").count(), 1),
+                "Breakthrough" => assert!((0..6).all(|i| said(i, "step")), "all six are level, so all move"),
                 _ => {}
             }
         }

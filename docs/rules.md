@@ -109,7 +109,7 @@ Draw it where everyone can see it, and say what changed.
 
 | Roll | Event | Effect |
 | --- | --- | --- |
-| 1 | Breakthrough | The country furthest behind moves up one step |
+| 1 | Breakthrough | Every country tied for furthest behind moves up one step, though never to step 10 |
 | 2 | Chip embargo | Everyone loses 1 chip, and tension rises by 2 |
 | 3 | Scandal | The leader on the track loses 2 money |
 | 4 | Boom | Everyone gains 1 money |
