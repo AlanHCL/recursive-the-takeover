@@ -51,9 +51,9 @@ impl Player {
     pub fn label(&self) -> &'static str { self.country }
 }
 
-/// The card drawn at the end of a round: the event, and everything that changed with it.
+/// The card drawn at the end of a round: what the event changed, and apart from that who caught up.
 #[derive(Serialize)]
-pub struct Card { pub round: u32, pub title: &'static str, pub changes: Vec<Change> }
+pub struct Card { pub round: u32, pub title: &'static str, pub changes: Vec<Change>, pub copied: Vec<usize> }
 /// `what` is "step", "money", "compute" or empty.
 #[derive(Serialize)]
 pub struct Change { pub seat: Option<usize>, pub what: &'static str, pub text: String }
@@ -291,12 +291,12 @@ impl Game {
         let was = self.tension;
         let fighting = self.war;
         let mut changes = vec![];
+        let mut copied = vec![];
         for &i in &alive {
             if lead - self.players[i].progress >= 3 {
                 self.players[i].progress += 1;
                 self.say(format!("{} copies a step.", self.name(i)));
-                let p = self.players[i].progress;
-                changes.push(Change { seat: Some(i), what: "step", text: format!("copies: step {} → {p}", p - 1) });
+                copied.push(i);
             }
         }
         // Tension that reached 10 during the round means war: it must not cool off first.
@@ -331,14 +331,24 @@ impl Game {
         self.tension = if due { 10 } else { self.tension.min(10) };
         if self.tension >= 10 && !self.war { self.war = true; self.say("WAR. Attacks are allowed and income is halved until a round passes with no attack."); }
         for (i, (p, b)) in self.players.iter().zip(before).enumerate().filter(|(_, (p, _))| !p.out) {
-            for (what, word, from, to) in [("step", "step", b.0, p.progress), ("money", "money", b.1, p.money), ("compute", "chips", b.2, p.compute)] {
-                if from != to { changes.push(Change { seat: Some(i), what, text: format!("{word} {from} → {to}") }); }
+            for (what, from, to) in [("step", b.0, p.progress), ("money", b.1, p.money), ("compute", b.2, p.compute)] {
+                // The card shows the resource's symbol beside this, so only the amount is written.
+                if from != to {
+                    let text = format!("{}{}{}", if to > from { "+" } else { "−" }, (to - from).abs(), if what == "step" { " step" } else { "" });
+                    changes.push(Change { seat: Some(i), what, text });
+                }
             }
+        }
+        // Say so when some had nothing to lose, or the short list looks like a mistake.
+        let lost = changes.iter().filter(|c| c.seat.is_some()).count();
+        if roll == 1 && lost < alive.len() {
+            let text = if lost == 0 { "Nobody had any chips" } else { "The rest had no chips" };
+            changes.push(Change { seat: None, what: "", text: text.into() });
         }
         if was != self.tension { changes.push(Change { seat: None, what: "", text: format!("Tension {was} → {}", self.tension) }); }
         if fighting != self.war { changes.push(Change { seat: None, what: "", text: if self.war { "WAR begins" } else { "The war ends" }.into() }); }
         let title = ["Breakthrough", "Chip embargo", "Scandal", "Boom", "Summit"][roll];
-        self.card = Some(Card { round: self.round, title, changes });
+        self.card = Some(Card { round: self.round, title, changes, copied });
         self.taken = false;
         self.round += 1;
         self.say(format!("Round {}.", self.round));
@@ -541,6 +551,18 @@ mod tests {
                 "Breakthrough" => assert!((0..6).all(|i| said(i, "step")), "all six are level, so all move"),
                 _ => {}
             }
+        }
+    }
+
+    #[test]
+    fn catching_up_is_listed_apart_from_the_event() {
+        for seed in 0..40 {
+            let mut g = Game::new([true; 6], seed);
+            g.players[0].progress = 3;
+            for _ in 0..6 { g.end_turn(); }
+            let card = g.card.as_ref().unwrap();
+            assert_eq!(card.copied, [1, 2, 3, 4, 5]);
+            if card.title == "Boom" { assert!(card.changes.iter().all(|c| c.what != "step")); }
         }
     }
 

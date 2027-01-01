@@ -163,9 +163,10 @@ const cardBox = card => {
   const w = CARD.w * CARD.scale, h = cardHeight(card) * CARD.scale;
   return {x:(1240 - w) / 2, y:(765 - h) / 2, w, h};
 };
-const cardHeight = card => 108 + Math.max(1, card.changes.length) * 19;
+const cardRows = card => Math.max(1, card.changes.length);
+const cardHeight = card => 100 + cardRows(card) * 19 + (card.copied.length ? 64 : 0);
 // The numbers it changed stay outlined for the round, even once the card is gone.
-const changed = (seat, what) => lastCard()?.changes.some(c => c.seat === seat && c.what === what);
+const changed = (seat, what) => lastCard()?.changes.some(c => c.seat === seat && c.what === what) || (what === 'step' && lastCard()?.copied.includes(seat));
 function eventCard() {
   const card = shownCard();
   if (!card) return [];
@@ -176,9 +177,19 @@ function eventCard() {
     ...EVENTS[card.title].map((line, n) => svg('text', {x:12, y:64 + n * 16, class:'card-about'}, line)),
     svg('path', {d:`M12 88H${CARD.w - 12}`, class:'card-rule'}),
     svg('text', {x:CARD.w - 22, y:24, class:'card-close'}, '✕'),
-    ...(card.changes.length ? card.changes : [{seat:null, text:'Nothing changed'}]).flatMap((c, n) => c.seat === null
-      ? [svg('text', {x:12, y:108 + n * 19, class:'card-change'}, c.text)]
-      : [flag(c.seat, {x:12, y:98 + n * 19, width:18, height:12}), svg('text', {x:36, y:108 + n * 19, class:'card-change'}, c.text)]));
+    // Every line starts in the same column, with a flag beside those about one country.
+    ...(card.changes.length ? card.changes : [{seat:null, text:'Nothing else changed'}]).flatMap((c, n) => [
+      ...(c.seat === null ? [] : [flag(c.seat, {x:12, y:98 + n * 19, width:18, height:12})]),
+      ...(c.what === 'money' || c.what === 'compute' ? [svg('use', {href:`#i-${c.what}`, x:36, y:96 + n * 19, width:15, height:15, role:'img', 'aria-label':c.what})] : []),
+      svg('text', {x:c.what === 'money' || c.what === 'compute' ? 56 : 36, y:108 + n * 19, class:'card-change'}, c.text)]));
+  // The free steps are a rule of every round, not part of the event, so they sit under their own heading.
+  if (card.copied.length) {
+    const y = 100 + cardRows(card) * 19;
+    group.append(svg('path', {d:`M12 ${y}H${CARD.w - 12}`, class:'card-rule'}),
+      svg('text', {x:12, y:y + 18, class:'card-round'}, 'ALSO: CATCHING UP'),
+      ...card.copied.map((seat, n) => flag(seat, {x:12 + n * 22, y:y + 26, width:18, height:12})),
+      svg('text', {x:12, y:y + 54, class:'card-about'}, '3+ behind: +1 step each'));
+  }
   group.addEventListener('click', dismissCard);
   return [group];
 }
