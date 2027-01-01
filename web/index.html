@@ -13,7 +13,7 @@ body{margin:0;background:#0b1020;color:#e8ecf8;font:14px system-ui,sans-serif;di
 #map{overflow:auto;margin-top:8px}#map svg{display:block;width:100%;min-width:760px;max-height:calc(100vh - 385px);margin:0 auto}
 .lane .flag{width:18px;height:12px;vertical-align:-1px;margin-right:4px}
 .icon{width:1.15em;height:1.15em;vertical-align:-.2em;margin:0 1px}
-.land{fill:#233a5e;stroke:#4a6a9c;stroke-width:1}.route{fill:none;stroke:#a8dcff;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:.1 10}.route-name{fill:#a8dcff;font-size:13px}.tile text{fill:#c9d3f0;font-size:12px;text-anchor:middle}
+.land{fill:#233a5e;stroke:#4a6a9c;stroke-width:1}.route{fill:none;stroke:#a8dcff;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:.1 10}.route-name{fill:#a8dcff;font-size:13px}.event-card{cursor:pointer}.card-face{fill:#fbf3dd;stroke:#ffd66b;stroke-width:3}.event-card text{fill:#231c10}.event-card .card-round{font-size:10px;font-weight:700;letter-spacing:.1em;fill:#8a6d25}.event-card .card-title{font-size:19px;font-weight:700}.event-card .card-about{font-size:12px}.event-card .card-change{font-size:12px;font-weight:600}.event-card .card-close{font-size:14px}.card-rule{stroke:#d9c690}.changed{outline:2px solid #ffd66b;outline-offset:-1px;border-radius:4px}.tile text{fill:#c9d3f0;font-size:12px;text-anchor:middle}
 .tile text.name{fill:#fff;font-size:13px;font-weight:700}.tile text.adds{fill:#fff;font-size:16px;font-weight:700}.tile.owned text{fill:#0b1020}.tile text.dep{fill:#000;font-weight:700}
 .tile.open{cursor:pointer}.tile.open rect:first-of-type{stroke:#fff;stroke-width:3;stroke-dasharray:7 4}.tile.open:hover rect:first-of-type{stroke-dasharray:none}.tile.target{cursor:pointer}.tile.target rect{fill:#3a4c8f}
 #side{width:340px;overflow:auto;padding:12px;background:#141b33;box-sizing:border-box}
@@ -131,6 +131,7 @@ details p{margin:6px 0;color:#c5cde6}summary{cursor:pointer;margin-top:10px}
 <li>It ends after a round with no region taken by attack. Tension drops to 6.</li>
 </ul>
 <h3>Each round ends</h3>
+<p>An event card shows on the map, with what it changed. Tap it to put it away.</p>
 <p>A random event happens. In peacetime tension also falls by 1.</p>
 <h3>Cyber attack</h3>
 <p>When someone reaches step 10, each rival secretly bids 0 to 4. Each point costs 1 chip and 1 talent. Every 4 points in the total knock the leader back 1 step and end their turn. A total under 4 means the leader wins.</p>

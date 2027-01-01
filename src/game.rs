@@ -51,6 +51,13 @@ impl Player {
     pub fn label(&self) -> &'static str { self.country }
 }
 
+/// The card drawn at the end of a round: the event, and everything that changed with it.
+#[derive(Serialize)]
+pub struct Card { pub round: u32, pub title: &'static str, pub changes: Vec<Change> }
+/// `what` is "step", "money", "compute" or empty.
+#[derive(Serialize)]
+pub struct Change { pub seat: Option<usize>, pub what: &'static str, pub text: String }
+
 pub struct Contain { pub leader: usize, pub rivals: Vec<usize>, pub bids: BTreeMap<usize, i32> }
 
 pub enum Phase { Action, Contain(Contain), Over(usize) }
@@ -68,6 +75,7 @@ pub struct Game {
     taken: bool,
     pub phase: Phase,
     pub log: Vec<String>,
+    pub card: Option<Card>,
     pub triggered: u32,
     rng: StdRng,
 }
@@ -93,7 +101,7 @@ impl Game {
         let players = SEATS.iter().enumerate().map(|(i, &(country, home, color))| Player {
             country, home, color, human: humans[i], progress: 0, money: 1, compute: 1, talent: 1, out: false,
         }).collect();
-        let mut g = Game { regions, players, round: 1, turn: 0, actions: 3, researched: 0, tension: 0, war: false, taken: false, phase: Phase::Action, log: vec![], triggered: 0, rng: StdRng::seed_from_u64(seed) };
+        let mut g = Game { regions, players, round: 1, turn: 0, actions: 3, researched: 0, tension: 0, war: false, taken: false, phase: Phase::Action, log: vec![], card: None, triggered: 0, rng: StdRng::seed_from_u64(seed) };
         for i in 0..6 { let r = g.idx(g.players[i].home); g.regions[r].owner = Some(i); }
         g.refresh();
         g.say("Round 1.");
@@ -303,10 +311,15 @@ impl Game {
     fn end_round(&mut self) {
         let alive: Vec<usize> = (0..6).filter(|&i| !self.players[i].out).collect();
         let lead = alive.iter().map(|&i| self.players[i].progress).max().unwrap_or(0);
+        let was = self.tension;
+        let fighting = self.war;
+        let mut changes = vec![];
         for &i in &alive {
             if lead - self.players[i].progress >= 3 {
                 self.players[i].progress += 1;
                 self.say(format!("{} copies a step.", self.name(i)));
+                let p = self.players[i].progress;
+                changes.push(Change { seat: Some(i), what: "step", text: format!("copies: step {} → {p}", p - 1) });
             }
         }
         // Tension that reached 10 during the round means war: it must not cool off first.
@@ -317,7 +330,9 @@ impl Game {
         else if self.tension < 10 { self.tension = (self.tension - COOLING).max(0); }
         // An event cannot call off a war that is already due.
         let due = self.war || self.tension >= 10;
-        match self.rng.random_range(0..5) {
+        let before: Vec<(i32, i32, i32)> = self.players.iter().map(|p| (p.progress, p.money, p.compute)).collect();
+        let roll = self.rng.random_range(0..5);
+        match roll {
             0 => {
                 if let Some(&i) = alive.iter().min_by_key(|&&i| self.players[i].progress) { self.players[i].progress += 1; }
                 self.say("Breakthrough: the player furthest behind moves up one step.");
@@ -336,6 +351,15 @@ impl Game {
         }
         self.tension = if due { 10 } else { self.tension.min(10) };
         if self.tension >= 10 && !self.war { self.war = true; self.say("WAR. Attacks are allowed and income is halved until a round passes with no attack."); }
+        for (i, (p, b)) in self.players.iter().zip(before).enumerate().filter(|(_, (p, _))| !p.out) {
+            for (what, word, from, to) in [("step", "step", b.0, p.progress), ("money", "money", b.1, p.money), ("compute", "chips", b.2, p.compute)] {
+                if from != to { changes.push(Change { seat: Some(i), what, text: format!("{word} {from} → {to}") }); }
+            }
+        }
+        if was != self.tension { changes.push(Change { seat: None, what: "", text: format!("Tension {was} → {}", self.tension) }); }
+        if fighting != self.war { changes.push(Change { seat: None, what: "", text: if self.war { "WAR begins" } else { "The war ends" }.into() }); }
+        let title = ["Breakthrough", "Chip embargo", "Scandal", "Boom", "Summit"][roll];
+        self.card = Some(Card { round: self.round, title, changes });
         self.taken = false;
         self.round += 1;
         self.say(format!("Round {}.", self.round));
@@ -520,6 +544,24 @@ mod tests {
             assert_eq!(matches!(g.phase, Phase::Over(0)), steps == 0);
             assert_eq!(g.players[0].progress, TOP - steps);
             if steps > 0 { assert_eq!(g.turn, 1, "the leader's turn is over"); }
+        }
+    }
+
+    #[test]
+    fn the_event_card_lists_what_changed() {
+        for seed in 0..40 {
+            let mut g = Game::new([true; 6], seed);
+            assert!(g.card.is_none());
+            for _ in 0..6 { g.end_turn(); }
+            let card = g.card.as_ref().expect("drawn at the end of the round");
+            assert_eq!(card.round, 1);
+            let said = |i, what| card.changes.iter().any(|c| c.seat == Some(i) && c.what == what);
+            match card.title {
+                "Boom" => assert!((0..6).all(|i| said(i, "money"))),
+                "Chip embargo" => assert!((0..6).all(|i| said(i, "compute"))),
+                "Breakthrough" => assert_eq!(card.changes.iter().filter(|c| c.what == "step").count(), 1),
+                _ => {}
+            }
         }
     }
 

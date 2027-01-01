@@ -152,6 +152,37 @@ function seaRoutes(at) {
     return [line(`M${x1} ${y1} Q${(x1 + x2) / 2 - (y2 - y1) * bend} ${(y1 + y2) / 2 + (x2 - x1) * bend} ${x2} ${y2}`)];
   });
 }
+// The event card is dealt onto the middle of the map, and stays until someone puts it away.
+const CARD = {w:178, scale:2};
+const EVENTS = {Breakthrough:['The furthest behind', 'moves up one step.'], 'Chip embargo':['Everyone loses 1 chip.', 'Tension +2.'],
+  Scandal:['The leader loses', '2 money.'], Boom:['Everyone gains', '1 money.'], Summit:['Tension −2.', '']};
+let putAway = 0;
+const lastCard = () => state.card && state.card.round === state.round - 1 ? state.card : null;
+const shownCard = () => lastCard()?.round === putAway ? null : lastCard();
+const cardBox = card => {
+  const w = CARD.w * CARD.scale, h = cardHeight(card) * CARD.scale;
+  return {x:(1240 - w) / 2, y:(765 - h) / 2, w, h};
+};
+const cardHeight = card => 108 + Math.max(1, card.changes.length) * 19;
+// The numbers it changed stay outlined for the round, even once the card is gone.
+const changed = (seat, what) => lastCard()?.changes.some(c => c.seat === seat && c.what === what);
+function eventCard() {
+  const card = shownCard();
+  if (!card) return [];
+  const h = cardHeight(card), box = cardBox(card), group = svg('g', {transform:`translate(${box.x} ${box.y}) scale(${CARD.scale})`, class:'event-card'});
+  group.append(svg('rect', {width:CARD.w, height:h, rx:12, class:'card-face'}),
+    svg('text', {x:12, y:22, class:'card-round'}, `ROUND ${card.round} EVENT`),
+    svg('text', {x:12, y:44, class:'card-title'}, card.title),
+    ...EVENTS[card.title].map((line, n) => svg('text', {x:12, y:64 + n * 16, class:'card-about'}, line)),
+    svg('path', {d:`M12 88H${CARD.w - 12}`, class:'card-rule'}),
+    svg('text', {x:CARD.w - 22, y:24, class:'card-close'}, '✕'),
+    ...(card.changes.length ? card.changes : [{seat:null, text:'Nothing changed'}]).flatMap((c, n) => c.seat === null
+      ? [svg('text', {x:12, y:108 + n * 19, class:'card-change'}, c.text)]
+      : [flag(c.seat, {x:12, y:98 + n * 19, width:18, height:12}), svg('text', {x:36, y:108 + n * 19, class:'card-change'}, c.text)]));
+  group.addEventListener('click', dismissCard);
+  return [group];
+}
+function dismissCard() { putAway = state.card.round; render(); }
 function drawMap() {
   const at = r => [r.x * 12.4 - 36, r.y * 10 - 34];
   const targets = clickable();
@@ -177,7 +208,7 @@ function drawMap() {
     return tile;
   });
   const map = svg('svg', {viewBox:'0 0 1240 765'});
-  map.append(svg('path', {d:LAND, class:'land'}), ...seaRoutes(at), ...tiles);
+  map.append(svg('path', {d:LAND, class:'land'}), ...seaRoutes(at), ...tiles, ...eventCard());
   $('map').replaceChildren(map);
   return map;
 }
@@ -224,11 +255,11 @@ function drawFlatTrack() {
       const lane = el('div', '', {className:`lane${i === state.turn ? ' now' : ''}${p.out ? ' out' : ''}`});
       const name = el('b', `${label(p)}${p.human ? '' : ' (AI)'}${p.out ? ' out' : ''}`); name.style.color = p.color; name.prepend(flag(i));
       lane.append(name, ...RES.map((r, k) => {
-        const num = el('span', String(p[r]), {className:'num'});
+        const num = el('span', String(p[r]), {className:changed(i, r) ? 'num changed' : 'num'});
         num.append(el('small', ` +${state.income[i][k]}`));
         return num;
       }), ...Array.from({length:state.top + 1}, (_, n) => {
-        const cell = el('span', n === p.progress ? String(n) : '', {className:'cell'});
+        const cell = el('span', n === p.progress ? String(n) : '', {className:n === p.progress && changed(i, 'step') ? 'cell changed' : 'cell'});
         if (n <= p.progress) cell.style.background = n === p.progress ? p.color : p.color + '55';
         return cell;
       }));
@@ -409,6 +440,7 @@ function drawHeadsetTrack() {
     g.fillText(name, 70, y + 32, 310);
     if (i === state.turn) g.fillRect(70, y + 38, Math.min(310, g.measureText(name).width), 3);
     RES.forEach((res, k) => {
+      if (changed(i, res)) { g.strokeStyle = '#ffd66b'; g.lineWidth = 4; g.strokeRect(col(k) - 10, y + 4, 92, 37); }
       g.fillStyle = '#fff'; g.font = 'bold 30px system-ui'; g.fillText(p[res], col(k), y + 32);
       g.fillStyle = '#8fd6a8'; g.font = '24px system-ui'; g.fillText(`+${state.income[i][k]}`, col(k) + 36, y + 32);
     });
@@ -417,6 +449,7 @@ function drawHeadsetTrack() {
       g.fillStyle = n === p.progress ? p.color : n < p.progress ? p.color + '55' : '#1c2647'; g.fillRect(x, y + 2, step - 4, 41);
       if (n === p.progress) { g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 30px system-ui'; g.fillText(n, x + step / 2, y + 33); }
     }
+    if (changed(i, 'step')) { g.strokeStyle = '#ffd66b'; g.lineWidth = 4; g.strokeRect(left + p.progress * step, y + 2, step - 4, 41); }
     g.globalAlpha = 1;
   });
   track.tex.needsUpdate = true;
@@ -685,6 +718,12 @@ function drawInvite() {
 // ---- input
 const ray = new THREE.Raycaster();
 // Where a pointer lands on the map picture, in the SVG's own units.
+function onCard(uv) {
+  const card = shownCard(), x = uv.x * 1240, y = (1 - uv.y) * 765;
+  if (!card) return false;
+  const box = cardBox(card);
+  return x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
+}
 function regionAt(uv) {
   const x = uv.x * 1240, y = (1 - uv.y) * 765;
   return state.regions.find(r => Math.abs(x - (r.x * 12.4 - 36)) <= 52 && Math.abs(y - (r.y * 10 - 34)) <= 32)?.id;
@@ -698,7 +737,7 @@ function hitTest() {
   if (found.object === panel.mesh) {
     const x = found.uv.x * panel.w, y = (1 - found.uv.y) * panel.h;
     hits.find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h)?.fn();
-  } else if (found.object === map.mesh) pickRegion(regionAt(found.uv));
+  } else if (found.object === map.mesh) onCard(found.uv) ? dismissCard() : pickRegion(regionAt(found.uv));
 }
 // Moving and resizing. One hand holding a thing moves it and turns it to face you;
 // two hands also resize it as they move apart or together.

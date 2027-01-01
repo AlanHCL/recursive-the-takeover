@@ -108,6 +108,8 @@ Do these in order.
 3. **Event:** one of the five events below, each equally likely. With a die, roll again on a 6.
 4. **War check:** if tension is 10, a war starts.
 
+Draw it where everyone can see it, and say what changed.
+
 | Roll | Event | Effect |
 | --- | --- | --- |
 | 1 | Breakthrough | The country furthest behind moves up one step |
