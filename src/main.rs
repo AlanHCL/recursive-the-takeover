@@ -1,7 +1,7 @@
 //! Authoritative game server: browsers send intents over a WebSocket, the server applies the rules.
 mod game;
 
-use axum::{extract::{ws::{Message, WebSocket, WebSocketUpgrade}, State}, http::{header, HeaderMap, StatusCode}, response::IntoResponse, routing::get, Router};
+use axum::{extract::{ws::{Message, WebSocket, WebSocketUpgrade}, State}, http::{header, HeaderMap, StatusCode}, middleware::map_response, response::{IntoResponse, Response}, routing::get, Router};
 use futures_util::{SinkExt, StreamExt};
 use game::{Action, Game, Phase, Target, ACTIONS, LINKS, TOP};
 use serde::Deserialize;
@@ -175,6 +175,13 @@ async fn client(socket: WebSocket, app: App) {
 
 fn valid_code(code: &str) -> bool { (4..=32).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_alphanumeric()) }
 
+/// Browsers may keep a copy but must ask whether it is still current, or after an update
+/// they can run an old script on a new page. An unchanged file costs only a short "304" answer.
+async fn always_check(mut response: Response) -> Response {
+    response.headers_mut().insert(header::CACHE_CONTROL, header::HeaderValue::from_static("no-cache"));
+    response
+}
+
 #[tokio::main]
 async fn main() {
     let app = App { rooms: Default::default(), changed: broadcast::channel(64).0 };
@@ -209,7 +216,7 @@ async fn main() {
         .or_else(|_| std::env::var("PORT").map(|port| format!("0.0.0.0:{port}")))
         .unwrap_or_else(|_| "127.0.0.1:8080".into());
     let web = std::env::var("WEB_DIR").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/web").into());
-    let router = Router::new().route("/ws", get(upgrade)).fallback_service(ServeDir::new(web)).with_state(app);
+    let router = Router::new().route("/ws", get(upgrade)).fallback_service(ServeDir::new(web)).layer(map_response(always_check)).with_state(app);
     let listener = tokio::net::TcpListener::bind(&addr).await.expect("cannot bind; set BIND=host:port");
     println!("Recursive: The Takeover is running on http://{addr}");
     axum::serve(listener, router).await.expect("server failed");
