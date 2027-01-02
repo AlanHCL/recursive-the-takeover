@@ -2,12 +2,16 @@
 import * as THREE from 'three';
 import { LAND } from './land.js';
 
-const NAMES = {invest:'Invest',university:'Build - University',fab:'Build - Fab',market:'Build - Market',research:'Research',fortify:'Protect - Raise loyalty',stealchips:'Spy - Steal chips',stealtalent:'Spy - Steal talent',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
+const NAMES = {invest:'Invest',university:'Build a University',fab:'Build a Fab',market:'Build a Market',research:'Research',fortify:'Protect: raise loyalty',stealchips:'Spy: steal chips',stealtalent:'Spy: steal talent',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
 // How the actions are grouped in the side menu.
 const GROUPS = {invest:'Territory', fortify:'Territory', attack:'Territory', university:'Grow', fab:'Grow', market:'Grow', research:'Grow',
   stealchips:'Rivals', stealtalent:'Rivals', sabotage:'Rivals', push:'Rivals'};
+// The picture beside each action.
+const ACT_ICON = {invest:'i-invest', fortify:'i-shield', attack:'i-attack', university:'i-uni', fab:'i-fab', market:'i-market', research:'i-research',
+  stealchips:'i-spy', stealtalent:'i-spy', sabotage:'i-sabotage', push:'i-push'};
 const GIVES = {chips:'chips +2 compute',energy:'energy +1 compute',talent:'talent +1 talent',market:'market +1 money'};
 const SEATS = ['America','Europe','China','Brazil'];
+const SEAT_COLORS = ['#4f8cff','#b57bff','#ff5d5d','#f4d35e'];  // as the server has them; the lobby is not sent any
 const $ = id => document.getElementById(id);
 let token = sessionStorage.getItem('takeoff');
 if (!token) { token = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'); sessionStorage.setItem('takeoff', token); }
@@ -51,6 +55,7 @@ function model() {
   if (s.phase === 'over') {
     lines.push(`${label(s.players[s.winner])} wins!`);
     btn('New game', () => send({type:'reset'}));
+    buttons.at(-1).primary = true;
   } else if (s.phase === 'contain') {
     lines.push(`${label(s.players[s.contain.leader])} reached self-improvement!`, 'Every 4 points bid knocks them back a step.');
     const seat = s.contain.waiting.find(i => s.mine.includes(i));
@@ -84,7 +89,7 @@ function model() {
         const single = o.targets[0]?.target === null;
         btn(NAMES[o.action],
           () => { if (single) send({type:'act', action:o.action, target:null}); else { picking = o.action; render(); } }, o.targets.length > 0, false, o.cost);
-        buttons.at(-1).group = GROUPS[o.action];
+        Object.assign(buttons.at(-1), {group:GROUPS[o.action], act:ACT_ICON[o.action]});
       }
       btn('End turn', () => send({type:'end'}));
       buttons.at(-1).primary = true;
@@ -122,16 +127,17 @@ function flag(i, attrs = {}) {
 function loyalty(r) {
   const g = svg('g', {});
   // Nobody holds a neutral region, so it is loyal to nobody.
-  if (r.owner !== null) g.append(flag(r.owner, {x:-18, y:11, width:24, height:16}), svg('text', {x:15, y:24, class:'score'}, r.stability));
+  if (r.owner !== null) g.append(flag(r.owner, {x:-26, y:11, width:21, height:14}), svg('use', {href:'#i-shield', x:-1, y:9.5, width:17, height:17}), svg('text', {x:18, y:24, class:'score'}, r.stability));
   return g;
 }
 // "+2" and an icon, centred on a tile. A home shows all three.
 function adds(r) {
-  const g = svg('g', {}), list = isHome(r) ? RES : [ADDS[r.kind][1]];
+  // A neutral tile has no loyalty line under it, so its supply sits lower and larger.
+  const g = svg('g', r.owner === null ? {transform:'translate(0 11) scale(1.25)'} : {}), list = isHome(r) ? RES : [ADDS[r.kind][1]];
   const width = 24 + list.length * 20;
   const n = isHome(r) ? 1 : ADDS[r.kind][0];
-  g.append(svg('text', {x:-width / 2 + 11, y:7, class:'adds'}, `+${n}`),
-    ...list.map((res, k) => icon(res, {x:-width / 2 + 24 + k * 20, y:-8, width:19, height:19})));
+  g.append(svg('text', {x:-width / 2 + 11, y:5, class:'adds'}, `+${n}`),
+    ...list.map((res, k) => icon(res, {x:-width / 2 + 24 + k * 20, y:-11, width:19, height:19})));
   return g;
 }
 const RES = ['money', 'compute', 'talent'];
@@ -180,11 +186,11 @@ function eventCard(card = shownCard()) {
   if (!card) return [];
   const h = cardHeight(card), box = cardBox(card), group = svg('g', {transform:`translate(${box.x} ${box.y}) scale(${CARD.scale})`, class:'event-card'});
   group.append(svg('rect', {width:CARD.w, height:h, rx:12, class:'card-face'}),
-    svg('text', {x:12, y:22, class:'card-round'}, `ROUND ${card.round} EVENT`),
+    svg('text', {x:12, y:22, class:'card-round'}, `Round ${card.round} event`),
     svg('text', {x:12, y:44, class:'card-title'}, card.title),
     ...EVENTS[card.title].map((line, n) => svg('text', {x:12, y:64 + n * 16, class:'card-about'}, line)),
     svg('path', {d:`M12 88H${CARD.w - 12}`, class:'card-rule'}),
-    svg('text', {x:CARD.w - 22, y:24, class:'card-close'}, '✕'),
+    svg('text', {x:CARD.w - 23, y:23, class:'card-close'}, '✕'),
     // Every line starts in the same column, with a flag beside those about one country.
     ...(card.changes.length ? card.changes : [{seat:null, text:'Nothing else changed'}]).flatMap((c, n) => [
       ...(c.seat === null ? [] : [flag(c.seat, {x:12, y:98 + n * 19, width:18, height:12})]),
@@ -194,7 +200,7 @@ function eventCard(card = shownCard()) {
   if (card.copied.length) {
     const y = 100 + cardRows(card) * 19;
     group.append(svg('path', {d:`M12 ${y}H${CARD.w - 12}`, class:'card-rule'}),
-      svg('text', {x:12, y:y + 18, class:'card-round'}, 'ALSO: CATCHING UP'),
+      svg('text', {x:12, y:y + 18, class:'card-round'}, 'Also: catching up'),
       ...card.copied.map((seat, n) => flag(seat, {x:12 + n * 22, y:y + 26, width:18, height:12})),
       svg('text', {x:12, y:y + 54, class:'card-about'}, '3+ behind: +1 step each'));
   }
@@ -260,43 +266,60 @@ function placeNews() {
   if (small.matches) $('news').prepend(news); else $('sidenews').append(news);
   followed = 0;
 }
+// Open sea, a faint grid, and the land. It runs past the edges so that a wide window shows more sea.
+function backdrop() {
+  const g = svg('g', {'pointer-events':'none'}), lines = [];
+  for (let x = -1240; x <= 2480; x += 103.33) lines.push(`M${x.toFixed(1)} -900V1700`);
+  for (let y = -900; y <= 1700; y += 95.6) lines.push(`M-1240 ${y.toFixed(1)}H2480`);
+  g.append(svg('rect', {x:-1240, y:-900, width:3720, height:2600, class:'sea'}), svg('path', {d:lines.join(''), class:'grid'}),
+    svg('path', {d:LAND, class:'shelf', 'stroke-width':26}), svg('path', {d:LAND, class:'shelf', 'stroke-width':12}), svg('path', {d:LAND, class:'land'}));
+  return g;
+}
+// Who held each region when the map was last drawn, to flash the ones that change hands.
+let heldBy = {};
 function drawMap() {
   const at = r => [r.x * 12.4 - 36, r.y * 10 - 34];
-  const targets = clickable();
+  const targets = clickable(), onMap = picking && targetsOf(picking).some(t => typeof t === 'string');
   const tiles = state.regions.map(r => {
-    const [x, y] = at(r), color = r.owner === null ? '#8a93a8' : state.players[r.owner].color;
-    const tile = svg('g', {transform:`translate(${x} ${y})`, class:targets.has(r.id) ? (picking ? 'tile target' : 'tile open') : 'tile', 'data-region':r.id});
-    tile.append(svg('title', {}, `${r.name}: ${GIVES[r.kind]}. ` + (r.owner === null ? 'Neutral: one invest takes it.' : `Loyalty ${r.stability}: your points here must go above it to take the region.`)),
-      svg('rect', {x:-52, y:-32, width:104, height:64, rx:9, fill:r.owner === null ? '#101833' : color, 'fill-opacity':r.owner === null ? .92 : 1, stroke:color, 'stroke-width':2}),
-      svg('text', {y:-15, class:'name'}, r.name),
+    const [x, y] = at(r), owned = r.owner !== null, color = owned ? state.players[r.owner].color : '#3b4a66', open = targets.has(r.id);
+    const tile = svg('g', {transform:`translate(${x} ${y})`, class:`tile${owned ? ' owned' : ''}${open ? (picking ? ' target' : ' open') : onMap ? ' dim' : ''}`, 'data-region':r.id});
+    if (r.id in heldBy && heldBy[r.id] !== r.owner) tile.classList.add('took');
+    heldBy[r.id] = r.owner;
+    const card = {x:-52, y:-32, width:104, height:64, rx:9};
+    tile.append(svg('title', {}, `${r.name}: ${GIVES[r.kind]}. ` + (owned ? `Loyalty ${r.stability}: your points here must go above it to take the region.` : 'Neutral: one invest takes it.')),
+      svg('rect', {...card, y:-28, class:'under'}), svg('rect', {...card, class:'body'}),
+      svg('rect', {...card, fill:color, 'fill-opacity':owned ? .36 : .25}),
+      svg('path', {d:'M-52 -11V-23A9 9 0 0 1 -43 -32H43A9 9 0 0 1 52 -23V-11Z', fill:color}),
+      svg('text', {y:-16.5, class:'name'}, r.name),
       adds(r),
-      loyalty(r));
-    if (r.owner !== null) tile.classList.add('owned');
-    // Buildings sit on the top edge, above the name.
-    [...Array(r.universities).fill(['uni', 'University']), ...Array(r.fabs).fill(['fab', 'Fab']), ...Array(r.markets).fill(['market', 'Market'])].forEach(([id, name], n) => {
-      const mark = svg('svg', {x:-60 + n * 32, y:-50, width:30, height:30, role:'img', 'aria-label':name});
+      loyalty(r),
+      svg('rect', {...card, class:'edge', stroke:color}));
+    // A region holds one building, drawn in the tile's lower left corner.
+    for (const [count, id, name] of [[r.universities, 'uni', 'University'], [r.fabs, 'fab', 'Fab'], [r.markets, 'market', 'Market']]) {
+      if (!count) continue;
+      const mark = svg('svg', {x:-59, y:12, width:27, height:27, role:'img', 'aria-label':name});
       mark.append(svg('title', {}, name), svg('use', {href:`#i-${id}`}));
       tile.append(mark);
-    });
+    }
     r.dep.map((v, i) => [v, i]).filter(([v]) => v).forEach(([v, i], n) => tile.append(
-      svg('rect', {x:29 - n * 33, y:24, width:32, height:16, rx:3, fill:'#fff', stroke:state.players[i].color, 'stroke-width':2}),
-      flag(i, {x:31 - n * 33, y:27, width:15, height:10}), svg('text', {x:53 - n * 33, y:37, class:'dep'}, v)));
+      svg('rect', {x:24 - n * 39, y:25, width:37, height:18, rx:9, fill:'#0a0f1a', stroke:state.players[i].color, 'stroke-width':2}),
+      flag(i, {x:30 - n * 39, y:29, width:15, height:10}), svg('text', {x:52 - n * 39, y:39, class:'dep'}, v)));
+    tile.append(svg('rect', {...card, class:'flash'}));
     tile.addEventListener('click', () => pickRegion(r.id));
     return tile;
   });
-  const map = svg('svg', {viewBox:'0 0 1240 765'});
-  map.append(svg('path', {d:LAND, class:'land'}), ...landRoutes(at), ...seaRoutes(at), ...tiles, ...(small.matches ? eventCard() : []));
+  const map = svg('svg', {viewBox:'0 0 1240 765', class:'world'});
+  map.append(backdrop(), ...landRoutes(at), ...seaRoutes(at), ...tiles, ...(small.matches ? eventCard() : []));
   $('map').replaceChildren(map);
   return map;
 }
-const BUILDINGS = {universities:'University', fabs:'Fab', markets:'Market'};
 // Whose holdings to show: yours on your turn, otherwise your first seat.
 const incomeSeat = () => state.mine.includes(state.turn) ? state.turn : state.mine[0];
 function drawFlatTrack() {
   const head = el('div', '', {className:'lane'});
   head.append(el('b', 'Player'), ...RES.map(r => { const h = el('b', '', {className:'num'}); h.append(icon(r)); return h; }),
     ...Array.from({length:state.top + 1}, (_, n) => {
-      const cell = el('span', String(n), {className:'cell'});
+      const cell = el('span', String(n), {className:n === state.top ? 'cell goal' : 'cell'});
       if (n) for (const res of ['compute', 'talent']) {
         const line = el('small', String(state.prices[n - 1]));
         line.append(icon(res));
@@ -305,7 +328,7 @@ function drawFlatTrack() {
       if (state.bonus[n]) { const pay = el('small', `+${state.bonus[n]}`, {className:'pay', title:'Extra money each turn'}); pay.append(icon('money')); cell.append(pay); }
       return cell;
     }));
-  $('track').replaceChildren(el('div', 'Held now (and gained each turn) · Breakthrough track: price of each step, and extra money a turn once there', {className:'caption'}), head,
+  $('track').replaceChildren(el('div', 'Held now, and gained each turn. On the track: the price of each step, and the extra money a turn it brings.', {className:'caption'}), head,
     ...state.players.map((p, i) => {
       const lane = el('div', '', {className:`lane${i === state.turn ? ' now' : ''}${p.out ? ' out' : ''}`});
       const name = el('b', `${label(p)}${p.human ? '' : ' (AI)'}${p.out ? ' out' : ''}`); name.style.color = p.color; name.prepend(flag(i));
@@ -314,7 +337,7 @@ function drawFlatTrack() {
         num.append(el('small', ` +${state.income[i][k]}`));
         return num;
       }), ...Array.from({length:state.top + 1}, (_, n) => {
-        const cell = el('span', n === p.progress ? String(n) : '', {className:n === p.progress && changed(i, 'step') ? 'cell changed' : 'cell'});
+        const cell = el('span', n === p.progress ? String(n) : '', {className:`cell${n === p.progress ? ' at' : ''}${n === p.progress && changed(i, 'step') ? ' changed' : ''}`});
         if (n <= p.progress) cell.style.background = n === p.progress ? p.color : p.color + '55';
         return cell;
       }));
@@ -327,8 +350,8 @@ const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.xr.enabled = true;
 // Without pass-through there is no room to see, so a plain dark one is drawn.
-const scene = new THREE.Scene(), dark = new THREE.Color('#0b1020'); scene.background = dark;
-scene.add(new THREE.HemisphereLight('#fff6e8', '#4a3a2a', 2.2));
+const scene = new THREE.Scene(), dark = new THREE.Color('#0a0f1a'); scene.background = dark;
+scene.add(new THREE.HemisphereLight('#fff6e8', '#4a3a2a', 1.9));
 const sun = new THREE.DirectionalLight('#ffffff', 1.2); sun.position.set(.6, 2.5, .8); scene.add(sun);
 const camera = new THREE.PerspectiveCamera(45, 1, .05, 50);
 
@@ -343,13 +366,13 @@ function canvasPlane(w, h, mw, mh) {
 // Heights are in metres above the floor.
 function woodGrain() {
   const c = document.createElement('canvas'); c.width = c.height = 512;
-  const g = c.getContext('2d'); g.fillStyle = '#8a5a33'; g.fillRect(0, 0, 512, 512);
+  const g = c.getContext('2d'); g.fillStyle = '#5f3b22'; g.fillRect(0, 0, 512, 512);
   // A fixed pseudo-random sequence, so the table looks the same every time.
   let seed = 7; const next = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  for (let n = 0; n < 220; n++) {
+  for (let n = 0; n < 420; n++) {
     const y = next() * 512, wave = next() * 6, phase = next() * 7;
-    g.strokeStyle = next() < .55 ? `rgba(60,32,14,${.12 + next() * .3})` : `rgba(190,140,90,${.08 + next() * .2})`;
-    g.lineWidth = 1 + next() * 3; g.beginPath();
+    g.strokeStyle = next() < .55 ? `rgba(34,17,8,${.1 + next() * .26})` : `rgba(176,120,72,${.05 + next() * .14})`;
+    g.lineWidth = .6 + next() * 2; g.beginPath();
     for (let x = 0; x <= 512; x += 16) g.lineTo(x, y + Math.sin(x / 512 * Math.PI * 2 + phase) * wave);
     g.stroke();
   }
@@ -357,10 +380,49 @@ function woodGrain() {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   return tex;
 }
-const wood = new THREE.MeshStandardMaterial({map:woodGrain(), roughness:.65});
-function plank(parent, w, h, d, x, y, z) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood); m.position.set(x, y, z); parent.add(m); return m;
+const wood = new THREE.MeshStandardMaterial({map:woodGrain(), roughness:.72, metalness:0, envMapIntensity:.35});
+const brass = new THREE.MeshStandardMaterial({color:'#c9a25a', roughness:.28, metalness:1});
+// Something for the varnish and brass to reflect: a dim room with a few soft lamps.
+{
+  const lamps = new THREE.Scene(); lamps.background = new THREE.Color('#2a2622');
+  for (const [x, y, z, w, h, power] of [[0, 4, 0, 4, 4, 4], [-4, 1.5, 2, 1, 3, 5], [4, 1.5, -1, 1, 3, 4]]) {
+    const lamp = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color:new THREE.Color(power, power * .93, power * .82), side:THREE.DoubleSide}));
+    lamp.position.set(x, y, z); lamp.lookAt(0, 0, 0); lamps.add(lamp);
+  }
+  const maker = new THREE.PMREMGenerator(renderer);
+  scene.environment = maker.fromScene(lamps, .04).texture; scene.environmentIntensity = .6; maker.dispose();
 }
+// The grain runs along the length of a piece and is the same size on all of them. `size` is for pieces stretched later.
+let cut = 0;
+function plank(parent, w, h, d, x, y, z, size = [w, h, d]) {
+  const box = new THREE.BoxGeometry(w, h, d), uv = box.attributes.uv, [sw, sh, sd] = size;
+  cut = (cut + .37) % 1;
+  [[sd, sh], [sd, sh], [sw, sd], [sw, sd], [sw, sh], [sw, sh]].forEach(([across, up], face) => {
+    for (let n = face * 4; n < face * 4 + 4; n++) {
+      const u = uv.getX(n) * across / .8, v = uv.getY(n) * up / .8;
+      across >= up ? uv.setXY(n, u + cut, v + cut) : uv.setXY(n, v + cut, u + cut);
+    }
+  });
+  const m = new THREE.Mesh(box, wood); m.position.set(x, y, z); parent.add(m); return m;
+}
+// A thin brass line round the inside of a frame.
+function trim(parent, w, h, z, t = .005) {
+  for (const [bw, bh, x, y] of [[w + t, t, 0, h / 2], [w + t, t, 0, -h / 2], [t, h, w / 2, 0], [t, h, -w / 2, 0]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, t), brass); m.position.set(x, y, z); parent.add(m);
+  }
+}
+// Where there is no pass-through: a floor that fades into the dark. Pass-through shows your own floor instead.
+function fade(size, stops) {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d'), glow = g.createRadialGradient(256, 256, 0, 256, 256, 256);
+  for (const [at, colour] of stops) glow.addColorStop(at, colour);
+  g.fillStyle = glow; g.fillRect(0, 0, 512, 512);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false, toneMapped:false}));
+  m.rotation.x = -Math.PI / 2; return m;
+}
+const room = new THREE.Group(); scene.add(room);
+room.add(fade(9, [[0, '#33415f'], [.45, '#18223a'], [1, '#0a0f1a00']]));
 const board = new THREE.Group(), deck = new THREE.Group(), parts = new THREE.Group(); board.visible = false; scene.add(board); board.add(deck); deck.add(parts);
 const track = canvasPlane(2048, 420, 1.8, .369), map = canvasPlane(2480, 1530, 1.8, 1.11), news = canvasPlane(2048, 420, 1.8, .369);
 
@@ -373,13 +435,13 @@ const handle = plank(top, 1.96, .07, .04, 0, -.002, DEPTH / 2 + .01);  // the fr
 // A small piece let into the wood: a darker ground with a pale mark.
 function inlay(parent, w, h, x, y, z, draw) {
   const p = canvasPlane(Math.round(w * 1600), Math.round(h * 1600), w, h);
-  p.g.fillStyle = '#6b4325'; p.g.beginPath(); p.g.roundRect(0, 0, p.w, p.h, p.h * .25); p.g.fill();
+  p.g.fillStyle = '#3a2213'; p.g.beginPath(); p.g.roundRect(0, 0, p.w, p.h, p.h * .25); p.g.fill();
   p.mesh.material.transparent = true; draw(p.g, p.w, p.h);
   p.mesh.position.set(x, y, z); parent.add(p.mesh); return p.mesh;
 }
 // Three grooves show where the hand goes.
 inlay(top, .36, .04, 0, -.002, DEPTH / 2 + .031, (g, w, h) => {
-  for (let n = 0; n < 3; n++) { g.fillStyle = '#3d2412'; g.fillRect(w * .1, h * (.26 + n * .2), w * .8, h * .09); }
+  for (let n = 0; n < 3; n++) { g.fillStyle = '#c9a25a'; g.fillRect(w * .1, h * (.26 + n * .2), w * .8, h * .09); }
 });
 // "-" and "+" make a thing smaller or bigger.
 const pegs = [];
@@ -395,15 +457,17 @@ function sizePegs(name, parent, x, y, z, h) {
 }
 sizePegs('table', top, .75, -.002, DEPTH / 2 + .031, .06);
 map.mesh.rotation.x = -Math.PI / 2; map.mesh.position.y = .002; top.add(map.mesh);
+trim(map.mesh, 1.805, 1.115, .002);
 
 const wall = back.z - .025;
 plank(parts, 1.96, 1, .05, 0, back.y + .46, wall);
 plank(parts, 2.02, .05, .09, 0, back.y + .985, wall);              // top rail
 // A wooden frame round a display. Holding the frame moves the display.
-function frame(display, w, h, trim = .045) {
+function frame(display, w, h, edge = .045) {
   const m = display.mesh;
-  m.userData.frame = [[w + 2 * trim, trim, 0, (h + trim) / 2], [w + 2 * trim, trim, 0, -(h + trim) / 2],
-    [trim, h, (w + trim) / 2, 0], [trim, h, -(w + trim) / 2, 0]].map(([bw, bh, x, y]) => plank(m, bw, bh, .03, x, y, -.005));
+  m.userData.frame = [[w + 2 * edge, edge, 0, (h + edge) / 2], [w + 2 * edge, edge, 0, -(h + edge) / 2],
+    [edge, h, (w + edge) / 2, 0], [edge, h, -(w + edge) / 2, 0]].map(([bw, bh, x, y]) => plank(m, bw, bh, .03, x, y, -.005));
+  trim(m, w, h, .01);
 }
 frame(track, 1.8, .369); frame(news, 1.8, .369);
 sizePegs('track', track.mesh, .74, -.207, .012, .04); sizePegs('news', news.mesh, .74, -.207, .012, .04);
@@ -415,11 +479,14 @@ const DEFAULT_PLACE = {x:0, y:FRONT.y, z:FRONT.z, s:2 / 3, yaw:0};
 let place = {...DEFAULT_PLACE};
 try { Object.assign(place, JSON.parse(localStorage.getItem('table'))); } catch { /* keep the default */ }
 const within = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const legs = [-1, 1].flatMap(side => [0, 1, 2].map(kind => ({side, kind, mesh:plank(board, 1, 1, 1, 0, 0, 0)})));
+// A soft shadow on the floor settles the table into the room, real or not.
+const shadow = fade(1, [[0, '#000000b0'], [.5, '#00000070'], [1, '#00000000']]); shadow.renderOrder = 1; board.add(shadow);
+const legs = [-1, 1].flatMap(side => [0, 1, 2].map(kind => ({side, kind, mesh:plank(board, 1, 1, 1, 0, 0, 0, kind < 2 ? [.09, .9, .09] : [.05, .07, .9])})));
 function placeTable() {
   place.s = within(place.s, .3, 1.6); place.y = within(place.y, .35, 1.4);
   const {x, y, z, s, yaw} = place, rise = DEPTH * Math.sin(SLOPE), depth = DEPTH * Math.cos(SLOPE);
   board.position.set(x, y, z); board.rotation.y = yaw; deck.scale.setScalar(s);
+  shadow.position.set(0, .004 - y, -depth / 2 * s); shadow.scale.set(3 * s, 2.2 * s, 1);
   // The legs are not scaled with the table: they always reach from it down to the floor.
   for (const {side, kind, mesh} of legs) {
     const height = kind === 0 ? y - .03 * s : y + (rise - .11) * s;
@@ -446,7 +513,7 @@ placeTable();
 const ART = {};
 for (const sym of document.querySelectorAll('symbol')) {
   const img = new Image();
-  img.onload = () => { if (state && !state.lobby) drawHeadset(); };
+  img.onload = () => { if (inHeadset && state && !state.lobby) drawHeadset(); };
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${sym.getAttribute('viewBox')}" width="72" height="${sym.id[0] === 'f' ? 48 : 72}">${sym.innerHTML}</svg>`);
   ART[sym.id] = img;
@@ -455,15 +522,28 @@ const banner = new Image();
 banner.onload = () => { if (state) drawPanel(model()); };
 banner.src = 'banner.svg';
 function art(g, id, x, y, w, h = w) { if (ART[id].complete) g.drawImage(ART[id], x, y, w, h); }
-function clear(p, colour = '#0b1020') { p.g.fillStyle = colour; p.g.fillRect(0, 0, p.w, p.h); p.g.textAlign = 'left'; p.g.globalAlpha = 1; }
+function clear(p, colour = '#0a0f1a') { p.g.fillStyle = colour; p.g.fillRect(0, 0, p.w, p.h); p.g.textAlign = 'left'; p.g.globalAlpha = 1; }
 
+// A picture cannot fetch a font, so the map's carries its own copy.
+let fontRules = '';
+async function loadFonts() {
+  const rules = await Promise.all([['500', '400 600'], ['700', '700 900']].map(async ([file, weights]) => {
+    const bytes = new Uint8Array(await (await fetch(`vendor/barlow/${file}.woff2`)).arrayBuffer());
+    return `@font-face{font-family:Barlow;font-weight:${weights};src:url(data:font/woff2;base64,${btoa(bytes.reduce((s, b) => s + String.fromCharCode(b), ''))}) format("woff2")}`;
+  }));
+  await Promise.all([document.fonts.load('500 20px Barlow'), document.fonts.load('bold 20px Barlow')]);
+  fontRules = rules.join('');
+  if (state) render();
+}
 // The map is the web page's own SVG, turned into a picture.
 let mapShot = 0;
 function drawHeadsetMap(source) {
   const copy = source.cloneNode(true), NS = 'http://www.w3.org/2000/svg';
-  copy.setAttribute('width', map.w); copy.setAttribute('height', map.h); copy.setAttribute('font-family', 'system-ui, sans-serif');
-  const style = document.createElementNS(NS, 'style'); style.textContent = document.querySelector('style').textContent;
+  copy.setAttribute('width', map.w); copy.setAttribute('height', map.h); copy.setAttribute('font-family', 'Barlow, system-ui, sans-serif');
+  const style = document.createElementNS(NS, 'style'); 
   const defs = document.createElementNS(NS, 'defs'); defs.append(...[...document.querySelectorAll('symbol')].map(e => e.cloneNode(true)));
+  // The page's own font rule comes after and would win with an address a picture cannot open.
+  style.textContent = fontRules + document.querySelector('style').textContent.replace(/@font-face\{[^}]*\}/g, '');
   copy.prepend(style, defs);
   const shot = ++mapShot, img = new Image();
   img.onload = () => { if (shot !== mapShot) return; clear(map); map.g.drawImage(img, 0, 0); map.tex.needsUpdate = true; };
@@ -472,37 +552,39 @@ function drawHeadsetMap(source) {
 function drawHeadsetTrack() {
   clear(track);
   const g = track.g, left = 760, step = (track.w - left - 12) / (state.top + 1), col = k => 400 + k * 130;
-  g.fillStyle = '#9aa6c8'; g.font = '26px system-ui'; g.fillText('Held now (and gained each turn) · Breakthrough track: price of each step, and extra money a turn once there', 16, 30);
-  g.fillStyle = '#fff'; g.font = 'bold 30px system-ui'; g.fillText('Player', 16, 100);
+  g.fillStyle = '#9aa5bd'; g.font = '26px Barlow, system-ui'; g.fillText('Held now, and gained each turn. On the track: the price of each step, and the extra money a turn it brings.', 16, 30);
+  g.fillStyle = '#fff'; g.font = 'bold 30px Barlow, system-ui'; g.fillText('Player', 16, 100);
   RES.forEach((res, k) => art(g, `i-${res}`, col(k) - 4, 72, 36));
   for (let n = 0; n <= state.top; n++) {
     const x = left + n * step, mid = x + step / 2;
-    g.fillStyle = '#1c2647'; g.fillRect(x, 44, step - 4, 104);
-    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 30px system-ui'; g.fillText(n, mid, 72);
-    g.fillStyle = '#c9d3f0'; g.font = '26px system-ui';
-    g.font = '23px system-ui';
+    g.fillStyle = '#1a2438'; g.fillRect(x, 44, step - 4, 104);
+    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 30px Barlow, system-ui'; g.fillText(n, mid, 72);
+    if (n === state.top) { g.strokeStyle = '#f2c75c'; g.lineWidth = 3; g.strokeRect(x + 1, 45, step - 6, 102); }
+    g.fillStyle = '#c6cfe0'; g.font = '26px Barlow, system-ui';
+    g.font = '23px Barlow, system-ui';
     if (n) ['compute', 'talent'].forEach((res, k) => { g.fillText(state.prices[n - 1], mid - 13, 97 + k * 24); art(g, `i-${res}`, mid, 78 + k * 24, 23); });
     if (state.bonus[n]) { g.fillStyle = '#8fd6a8'; g.fillText(`+${state.bonus[n]}`, mid - 18, 145); art(g, 'i-money', mid, 126, 23); }
   }
   state.players.forEach((p, i) => {
-    const y = 148 + i * 45;
+    const y = 154 + i * 66;
+    if (i === state.turn) { g.fillStyle = '#1a2438'; g.beginPath(); g.roundRect(8, y, track.w - 16, 62, 10); g.fill(); }
     g.globalAlpha = p.out ? .4 : 1;
-    art(g, `f-${i}`, 16, y + 8, 42, 28);
-    g.textAlign = 'left'; g.fillStyle = p.color; g.font = 'bold 30px system-ui';
+    art(g, `f-${i}`, 20, y + 15, 48, 32);
+    g.textAlign = 'left'; g.fillStyle = p.color; g.font = 'bold 38px Barlow, system-ui';
     const name = `${label(p)}${p.human ? '' : ' (AI)'}${p.out ? ' out' : ''}`;
-    g.fillText(name, 70, y + 32, 310);
-    if (i === state.turn) g.fillRect(70, y + 38, Math.min(310, g.measureText(name).width), 3);
+    g.fillText(name, 82, y + 44, 300);
     RES.forEach((res, k) => {
-      if (changed(i, res)) { g.strokeStyle = '#ffd66b'; g.lineWidth = 4; g.strokeRect(col(k) - 10, y + 4, 92, 37); }
-      g.fillStyle = '#fff'; g.font = 'bold 30px system-ui'; g.fillText(p[res], col(k), y + 32);
-      g.fillStyle = '#8fd6a8'; g.font = '24px system-ui'; g.fillText(`+${state.income[i][k]}`, col(k) + 36, y + 32);
+      if (changed(i, res)) { g.strokeStyle = '#f2c75c'; g.lineWidth = 4; g.strokeRect(col(k) - 10, y + 7, 116, 48); }
+      g.fillStyle = '#fff'; g.font = 'bold 38px Barlow, system-ui'; g.fillText(p[res], col(k), y + 44);
+      const held = g.measureText(p[res]).width;
+      g.fillStyle = '#8fd6a8'; g.font = '28px Barlow, system-ui'; g.fillText(`+${state.income[i][k]}`, col(k) + held + 8, y + 44);
     });
     for (let n = 0; n <= state.top; n++) {
       const x = left + n * step;
-      g.fillStyle = n === p.progress ? p.color : n < p.progress ? p.color + '55' : '#1c2647'; g.fillRect(x, y + 2, step - 4, 41);
-      if (n === p.progress) { g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 30px system-ui'; g.fillText(n, x + step / 2, y + 33); }
+      g.fillStyle = n === p.progress ? p.color : n < p.progress ? p.color + '55' : '#1a2438'; g.fillRect(x, y + 6, step - 4, 50);
+      if (n === p.progress) { g.textAlign = 'center'; g.fillStyle = '#0a0f1a'; g.font = 'bold 40px Barlow, system-ui'; g.fillText(n, x + step / 2 - 2, y + 45); }
     }
-    if (changed(i, 'step')) { g.strokeStyle = '#ffd66b'; g.lineWidth = 4; g.strokeRect(left + p.progress * step, y + 2, step - 4, 41); }
+    if (changed(i, 'step')) { g.strokeStyle = '#f2c75c'; g.lineWidth = 4; g.strokeRect(left + p.progress * step, y + 6, step - 4, 50); }
     g.globalAlpha = 1;
   });
   track.tex.needsUpdate = true;
@@ -523,13 +605,13 @@ function drawHeadsetNews() {
   const g = news.g, start = state.log.findIndex(l => /^Round \d+\.$/.test(l));
   const lines = state.log.slice(0, start < 0 ? state.log.length : start).reverse();
   const last = start < 0 ? undefined : state.log.slice(start + 1, start + 4).find(l => Object.keys(EVENTS).some(t => l.startsWith(`${t}: `)));
-  g.fillStyle = '#9aa6c8'; g.font = 'bold 32px system-ui'; g.fillText(`What's happening · Round ${state.round}`, 16, 40);
+  g.fillStyle = '#9aa5bd'; g.font = 'bold 32px Barlow, system-ui'; g.fillText(`What's happening · Round ${state.round}`, 16, 40);
   let y = 82, x = 16;
   if (last) {
-    g.fillStyle = '#f2c75c'; g.font = 'bold 28px system-ui'; y = wrap(g, `Event card · ${last}`, x, y, 960, 34) + 6;
+    g.fillStyle = '#f2c75c'; g.font = 'bold 28px Barlow, system-ui'; y = wrap(g, `Event card · ${last}`, x, y, 960, 34) + 6;
   }
   const top = y;
-  g.fillStyle = '#e8ecf8'; g.font = '28px system-ui';
+  g.fillStyle = '#e9edf6'; g.font = '28px Barlow, system-ui';
   for (const line of lines) {
     if (y > 405 && x < 1000) { x = 1048; y = top; }
     y = wrap(g, line, x, y, 960, 34);
@@ -569,24 +651,25 @@ function box(x, y, w, h, fill, stroke, r = 12) {
   if (stroke) { g.strokeStyle = stroke; g.lineWidth = 2; g.stroke(); }
 }
 // One line of text; `align` says which part of it sits at x.
-function write(words, x, y, size, colour = '#e8ecf8', align = 'left', weight = '', width) {
+function write(words, x, y, size, colour = '#e9edf6', align = 'left', weight = '', width) {
   const g = panel.g;
-  g.fillStyle = colour; g.font = `${weight} ${size}px system-ui`; g.textAlign = align; g.fillText(words, x, y, width); g.textAlign = 'left';
+  g.fillStyle = colour; g.font = `${weight} ${size}px Barlow, system-ui`; g.textAlign = align; g.fillText(words, x, y, width); g.textAlign = 'left';
 }
 const press = (x, y, w, h, fn) => hits.push({x, y, w, h, fn});
 // A button with its words in the middle.
 function plain(b, x, y, w, h = 58) {
-  box(x, y, w, h, b.hl ? '#4f6bd8' : '#1e2a55', b.hl ? '#6f88ee' : '#2f3e74');
-  write(b.text, x + w / 2, y + h / 2 + 9, 26, b.on ? '#fff' : '#66709a', 'center', b.hl ? 'bold' : '', w - 24);
+  box(x, y, w, h, b.hl ? '#e9edf6' : '#1a2438', b.hl ? '#ffffff' : '#33415f');
+  write(b.text, x + w / 2, y + h / 2 + 9, 27, b.hl ? '#0a0f1a' : b.on ? '#fff' : '#7b86a0', 'center', b.hl ? 'bold' : '', w - 24);
   if (b.on) press(x, y, w, h, b.fn);
 }
 // A full-width action: flag and name on the left, cost on the right.
 function actionRow(b, x, y, w, h) {
   const g = panel.g, mid = y + h / 2 + 9;
   if (b.primary) return plain({...b, hl:true}, x, y, w, h);
-  g.globalAlpha = b.on ? 1 : .38;
-  box(x, y, w, h, b.on ? '#1e2a55' : null, '#2f3e74', 10);
+  g.globalAlpha = b.on ? 1 : .5;
+  box(x, y, w, h, b.on ? '#1a2438' : null, '#33415f', 10);
   let at = x + 18;
+  if (b.act) { art(g, b.act, at - 2, y + h / 2 - 16, 32); at += 44; }
   if (b.flag !== undefined) { art(g, `f-${b.flag}`, at, y + h / 2 - 13, 39, 26); at += 53; }
   write(b.text, at, mid, 26);
   if (b.owner != null) art(g, `f-${b.owner}`, at + g.measureText(b.text).width + 14, y + h / 2 - 13, 39, 26);
@@ -611,7 +694,7 @@ function drawHowTo(y) {
     if (head && !column && y > 700) { column = 1; y = start; }
     const words = e.tagName === 'TR' ? [...e.children].map(c => c.textContent).join('   ') : `${e.tagName === 'LI' ? '• ' : ''}${e.textContent}`;
     if (head) y += 10;
-    g.fillStyle = head ? '#8fa6e8' : '#e8ecf8'; g.font = `${head ? 'bold ' : ''}20px system-ui`;
+    g.fillStyle = head ? '#c6cfe0' : '#e9edf6'; g.font = `${head ? 'bold ' : ''}20px Barlow, system-ui`;
     y = wrap(g, words, 32 + column * 490, y, 460, 25);
   }
 }
@@ -624,32 +707,33 @@ function drawStart(m) {
     return drawHowTo(136);
   }
   if (banner.complete) g.drawImage(banner, 0, 0, panel.w, panel.w / 3);
-  write('Recursive', 512, 418, 72, '#e8ecf8', 'center', 'bold');
-  write('T H E   T A K E O V E R', 512, 458, 26, '#8fa6e8', 'center');
+  write('Recursive', 512, 418, 72, '#e9edf6', 'center', 'bold');
+  write('The Takeover', 512, 462, 36, '#c6cfe0', 'center');
   let y = 482;
   // Whatever the web start screen offers, the headset offers too.
   for (const e of $('menu').children) {
-    if (e.tagName === 'H2') { write(e.textContent.toUpperCase(), 512, y + 34, 22, '#9aa6c8', 'center', 'bold'); y += 54; }
+    if (e.tagName === 'H2') { write(e.textContent, 512, y + 34, 28, '#e9edf6', 'center', 'bold'); y += 54; }
     else if (e.className === 'seats') {
       [...e.children].forEach((tile, n) => {
-        const x = 32 + (n % 3) * 324, top = y + Math.floor(n / 3) * 150, on = tile.className === 'on', seat = tile.dataset.seat;
-        box(x, top, 312, 138, on ? '#22305f' : '#151e3d', on ? '#7f9bff' : '#27345f');
+        const x = 32 + (n % 4) * 243, top = y + Math.floor(n / 4) * 150, on = tile.className === 'on', seat = tile.dataset.seat;
+        box(x, top, 231, 138, '#0f1626');
+        box(x, top, 231, 138, SEAT_COLORS[seat] + (on ? '66' : '26'), SEAT_COLORS[seat] + (on ? '' : '88'));
         g.globalAlpha = tile.disabled ? .38 : 1;
-        art(g, `f-${seat}`, x + 120, top + 18, 72, 48);
-        write(tile.querySelector('span').textContent, x + 156, top + 99, 28, '#fff', 'center');
-        write(tile.querySelector('small').textContent, x + 156, top + 126, 20, '#b9c8ff', 'center');
+        art(g, `f-${seat}`, x + 80, top + 16, 72, 48);
+        write(tile.querySelector('span').textContent, x + 115, top + 99, 30, '#fff', 'center');
+        write(tile.querySelector('small').textContent, x + 115, top + 126, 22, '#c6cfe0', 'center');
         g.globalAlpha = 1;
-        if (!tile.disabled) press(x, top, 312, 138, () => tile.click());
+        if (!tile.disabled) press(x, top, 231, 138, () => tile.click());
       });
-      y += Math.ceil(e.children.length / 3) * 150;
+      y += Math.ceil(e.children.length / 4) * 150;
     } else if (e.tagName === 'BUTTON') {
       plain({text:e.textContent, on:!e.disabled, hl:e.className === 'on', fn:() => e.click()}, 32, y + 6, 960); y += 72;
-    } else { write(e.textContent, 512, y + 28, 24, '#9aa6c8', 'center', '', 960); y += 46; }
+    } else { write(e.textContent, 512, y + 28, 24, '#9aa5bd', 'center', '', 960); y += 46; }
   }
-  write(`Game ${location.hash.slice(1)}. ${state.people === 1 ? 'Only you are here.' : `${state.people} browsers are here.`}`, 512, y + 34, 22, '#7f8ab0', 'center');
+  write(`Game ${location.hash.slice(1)}. ${state.people === 1 ? 'Only you are here.' : `${state.people} browsers are here.`}`, 512, y + 34, 22, '#9aa5bd', 'center');
   plain(toggle, 32, y + 56, 474);
   plain({text:'Reset layout', on:true, fn:resetLayout}, 518, y + 56, 474);
-  write('Hold the wooden frame to move this screen. Press − or + to change its size.', 512, y + 152, 22, '#9aa6c8', 'center', '', 960);
+  write('Hold the wooden frame to move this screen. Press − or + to change its size.', 512, y + 152, 22, '#9aa5bd', 'center', '', 960);
   plain(leaveXr, 832, 24, 168, 50);
 }
 function drawMoves(m) {
@@ -660,47 +744,47 @@ function drawMoves(m) {
   if (banner.complete) g.drawImage(banner, 0, -100, panel.w, panel.w / 3);
   g.restore();
   write('Recursive', 28, 76, 50, '#fff', 'left', 'bold');
-  write('T H E   T A K E O V E R', 30, 108, 18, '#c3d0ff');
+  write('The Takeover', 30, 108, 26, '#c6cfe0');
   plain({text:'Options', on:true, fn:() => $('options').click()}, 832, 16, 172, 50);
   plain({text:'Reset layout', on:true, fn:resetLayout}, 832, 72, 172, 42);
   plain(leaveXr, 644, 16, 172, 50);
   // Whose turn it is.
   const shown = state.phase === 'over' ? state.winner : state.phase === 'contain' ? state.contain.leader : state.turn;
-  box(28, 140, 968, 88, '#1b2550');
-  box(28, 140, 9, 88, state.players[shown].color, null, 4);
+  box(28, 140, 968, 88, '#1a2438');
+  box(28, 140, 968, 88, state.players[shown].color + '44', state.players[shown].color + '99');
   art(g, `f-${shown}`, 58, 160, 72, 48);
-  write(read('.turn small').toUpperCase(), 152, 174, 20, '#9aa6c8');
+  write(read('.turn small'), 152, 174, 23, '#9aa5bd');
   write(read('.turn b'), 152, 213, 34, '#fff', 'left', 'bold');
   const pips = status.querySelectorAll('.pips i');
   pips.forEach((pip, n) => {
     g.beginPath(); g.arc(968 - (pips.length - 1 - n) * 42, 184, 13, 0, Math.PI * 2);
-    g.lineWidth = 3; g.strokeStyle = g.fillStyle = '#9fb4ff'; g.stroke(); if (pip.className === 'on') g.fill();
+    g.lineWidth = 3; g.strokeStyle = g.fillStyle = '#e9edf6'; g.stroke(); if (pip.className === 'on') g.fill();
   });
   // Round and tension.
-  write(`Round ${state.round}`, 32, 266, 24, '#9aa6c8');
-  for (let n = 0; n < 10; n++) box(170 + n * 62, 250, 56, 14, n < state.tension ? '#ff8a5c' : '#26325c', null, 4);
-  write(state.war ? 'WAR' : `Tension ${state.tension}/10`, 992, 266, 24, '#9aa6c8', 'right');
+  write(`Round ${state.round}`, 32, 266, 24, '#9aa5bd');
+  for (let n = 0; n < 10; n++) box(170 + n * 62, 250, 56, 14, n < state.tension ? '#ff8a5c' : '#263149', null, 4);
+  write(state.war ? 'War' : `Tension ${state.tension}/10`, 992, 266, 24, '#9aa5bd', 'right');
   let y = 284;
   const seat = incomeSeat();
   if (seat !== undefined) {
     RES.forEach((res, k) => {
       const x = 28 + k * 328;
-      box(x, y, 312, 78, '#0f1630');
+      box(x, y, 312, 78, '#0a101c');
       write(state.players[seat][res], x + 152, y + 40, 36, '#fff', 'right', 'bold');
       art(g, `i-${res}`, x + 164, y + 11, 34);
       write(`+${state.income[seat][k]} a turn`, x + 156, y + 68, 20, '#8fd6a8', 'center');
     });
     y += 90;
   }
-  for (const e of status.querySelectorAll('.notice')) { box(28, y, 968, 40, '#3a1d2a', '#7a3048', 8); write(e.textContent, 512, y + 28, 22, '#fff', 'center', '', 940); y += 48; }
-  for (const e of status.querySelectorAll('.hint')) { write(e.textContent, 32, y + 24, 22, '#9aa6c8', 'left', '', 960); y += 36; }
+  for (const e of status.querySelectorAll('.notice')) { const win = e.classList.contains('win'); box(28, y, 968, 40, win ? '#1d1a17' : '#35201c', win ? '#f2c75c' : '#8a4a33', 8); write(e.textContent, 512, y + 28, 22, '#fff', 'center', '', 940); y += 48; }
+  for (const e of status.querySelectorAll('.hint')) { write(e.textContent, 32, y + 24, 22, '#9aa5bd', 'left', '', 960); y += 36; }
   // The moves, in the same groups as the page, with End turn last.
   const list = grouped(m.buttons.filter(b => !b.menu));
   const columns = list.length > 13 && !list.some(b => b.group) ? 2 : 1;
   let group;
   list.forEach((b, n) => {
     if (columns === 2) return actionRow(b, 28 + (n % 2) * 490, y + Math.floor(n / 2) * 60, 478, 54);
-    if (b.group && b.group !== group) { group = b.group; write(group.toUpperCase(), 32, y + 28, 19, '#7f8ab0', 'left', 'bold'); y += 36; }
+    if (b.group && b.group !== group) { group = b.group; write(group, 32, y + 28, 23, '#9aa5bd', 'left', 'bold'); y += 36; }
     if (b.primary) y += 8;
     actionRow(b, 28, y, 968, b.primary ? 62 : 48); y += b.primary ? 70 : 53;
   });
@@ -709,7 +793,7 @@ function drawPanel(m) {
   const splash = !$('splash').hidden; hits = [];
   board.visible = !splash;
   placeDisplays();
-  clear(panel, '#141b33');
+  clear(panel, '#0f1626');
   if (splash) drawStart(m); else drawMoves(m);
   panel.tex.needsUpdate = true;
 }
@@ -732,7 +816,7 @@ function drawStatus() {
   }
   const meta = el('div', '', {className:'meta'}), bar = el('span', '', {className:'bar'});
   bar.append(...pips(s.tension, 10));
-  meta.append(el('span', `Round ${s.round}`), bar, el('span', s.war ? 'WAR' : `Tension ${s.tension}/10`));
+  meta.append(el('span', `Round ${s.round}`), bar, el('span', s.war ? 'War' : `Tension ${s.tension}/10`, {className:s.war || s.tension >= 8 ? 'hot' : ''}));
   out.push(turn, meta);
   const seat = incomeSeat();
   if (seat !== undefined) {
@@ -744,17 +828,18 @@ function drawStatus() {
     }));
     out.push(res);
   }
-  const notice = t => out.push(el('div', t, {className:'notice'})), hint = t => out.push(el('div', t, {className:'hint'}));
-  if (s.war) notice('War: income is halved (not the track bonus), and Attack takes a neighbouring region outright.');
+  const notice = t => out.push(el('div', t, {className:'notice'})), hint = (t, key) => out.push(el('div', t, {className:key ? 'hint key' : 'hint'}));
+  if (s.phase === 'over') out.push(el('div', `${label(s.players[s.winner])} wins!`, {className:'notice win'}));
+  else if (s.war) notice('War: income is halved (not the track bonus), and Attack takes a neighbouring region outright.');
   else if (s.tension >= 10) notice('War starts next round.');
-  if (s.phase === 'over') notice(`${label(s.players[s.winner])} wins!`);
+  if (s.phase === 'over') hint(`The race took ${s.round} rounds.`, true);
   else if (s.phase === 'contain') {
     notice(`${label(s.players[s.contain.leader])} reached self-improvement. Every 4 points bid knocks them back a step.`);
     const voter = s.contain.waiting.find(i => s.mine.includes(i));
-    hint(voter === undefined ? 'Waiting for the other players to bid…' : `${label(s.players[voter])}: bid in secret.`);
+    hint(voter === undefined ? 'Waiting for the other players to bid…' : `${label(s.players[voter])}: bid in secret.`, true);
   } else if (!s.mine.length) hint('You are watching. Use Options to take a country.');
   else if (!mine) hint(`Waiting for ${label(p)}…`);
-  else if (picking) hint(`${NAMES[picking]}: choose a target${s.options.find(o => o.action === picking).targets.some(t => typeof t.target === 'string') ? ', here or on the map' : ''}.`);
+  else if (picking) hint(`${NAMES[picking]}: choose a target${s.options.find(o => o.action === picking).targets.some(t => typeof t.target === 'string') ? ', here or on the map' : ''}.`, true);
   else hint(targetsOf('invest').length ? 'Choose an action, or click a dashed region on the map.' : 'Choose an action or end your turn.');
   $('status').replaceChildren(...out);
 }
@@ -773,6 +858,7 @@ function drawActions(list) {
     if (b.owner != null) name.append(' ', flag(b.owner));
     const parts = [name];
     if (b.flag !== undefined) parts.unshift(flag(b.flag));
+    if (b.act) { const mark = svg('svg', {class:'icon act', 'aria-hidden':'true'}); mark.append(svg('use', {href:`#${b.act}`})); parts.unshift(mark); }
     e.prepend(...parts);
     rows.push(e);
   }
@@ -783,7 +869,7 @@ function seatGrid(list) {
   const grid = el('div', '', {className:'seats'});
   grid.append(...list.map(b => {
     const e = el('button', '', {onclick:b.fn, disabled:!b.on, className:b.hl ? 'on' : ''});
-    e.dataset.seat = b.seat; e.setAttribute('aria-pressed', b.hl);
+    e.dataset.seat = b.seat; e.style.setProperty('--seat', SEAT_COLORS[b.seat]); e.setAttribute('aria-pressed', b.hl);
     const mark = svg('svg', {class:'flag', 'aria-hidden':'true'});
     mark.append(svg('use', {href:`#f-${b.seat}`}));
     e.append(mark, el('span', b.text), el('small', b.note));
@@ -792,6 +878,7 @@ function seatGrid(list) {
   return grid;
 }
 // The splash screen holds everything about the game itself; the side panel only the player's moves.
+let inHeadset = false;   // the headset's pictures are only drawn while someone is wearing it
 let menuOpen = false, greeted = false, ending = false;
 $('options').onclick = () => { menuOpen = true; ending = false; render(); };
 // The resources a button spends, as [name, amount] pairs.
@@ -803,7 +890,7 @@ function asButton(b) {
 }
 // On a small screen the page shows one section at a time.
 const small = matchMedia('(max-width:700px), (max-height:500px)');
-let xrButton = null, cardSeen = 0;
+let xrButton = null, cardSeen = 0, mapSeen = false;
 small.addEventListener('change', () => { placeNews(); if (state) render(); });
 placeNews();
 function showTab(tab) {
@@ -811,7 +898,12 @@ function showTab(tab) {
   followRound();
   for (const b of $('tabs').children) b.className = b.dataset.tab === tab ? 'on' : '';
   // The event card lies in the middle of a map wider than the screen.
-  if (tab === 'map') { const m = $('map'); if (shownCard()) m.scrollLeft = (m.scrollWidth - m.clientWidth) / 2; }
+  if (tab === 'map' && state && !state.lobby) {
+    const m = $('map'), seat = incomeSeat(), home = state.regions.find(r => r.id === state.players[seat]?.home);
+    if (shownCard()) m.scrollLeft = (m.scrollWidth - m.clientWidth) / 2;
+    else if (home && !mapSeen) m.scrollLeft = (home.x * 12.4 - 36) / 1240 * m.scrollWidth - m.clientWidth / 2;
+    mapSeen = true;
+  }
   markCard();
 }
 // A dot on the Map tab says there is a new event card to see.
@@ -882,14 +974,18 @@ function render() {
   const m = model();
   if (state.lobby) { $('status').replaceChildren(); $('buttons').replaceChildren(); }
   else { drawStatus(); drawActions(m.buttons.filter(b => !b.menu)); }
-  if (state.lobby) { followed = 0; $('log').replaceChildren(); $('map').replaceChildren(); $('track').replaceChildren(); }
+  if (state.lobby) { followed = 0; mapSeen = false; heldBy = {}; $('log').replaceChildren(); $('map').replaceChildren(); $('track').replaceChildren(); }
   else {
     // The headset has no page around its map, so its card stays on it.
-    const board = drawMap().cloneNode(true);
-    if (!small.matches) board.append(...eventCard());
-    drawHeadsetMap(board);
+    const flat = drawMap();
+    if (inHeadset) {
+      const board = flat.cloneNode(true);
+      for (const e of board.querySelectorAll('.took')) e.classList.remove('took');
+      if (!small.matches) board.append(...eventCard());
+      drawHeadsetMap(board);
+      drawHeadset();
+    }
     drawFlatTrack();
-    drawHeadset();
     drawLog();
   }
   drawSplash(m);
@@ -984,9 +1080,46 @@ function drag() {
 }
 // A trigger or pinch holds if it is on the brass bar or a frame, or if the other hand is already holding.
 function startSelect(c) { if (holding || !pegAt(c)) hold(c, holding ?? pointedAt(c, false)); }
+// Each frame: end the beam where it lands, mark the spot, and light up what a press would choose.
+const pointers = [];
+function aim() {
+  scene.updateMatrixWorld();
+  for (const {c, beam, dot, glow} of pointers) {
+    if (!beam.visible) continue;
+    ray.setFromXRController(c);
+    const screens = board.visible ? [panel.mesh, map.mesh, track.mesh, news.mesh] : [panel.mesh];
+    const hit = ray.intersectObjects([...shownPegs(), ...screens], false)[0];
+    beam.scale.z = hit ? hit.distance : 2.5;
+    dot.visible = !!hit; glow.visible = false;
+    if (!hit) continue;
+    hit.object.getWorldQuaternion(dot.quaternion);
+    dot.position.copy(hit.point).addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(dot.quaternion), .003);
+    light(glow, hit);
+  }
+}
+function light(glow, {object, uv}) {
+  let spot;   // centre and size in the object's own plane
+  if (object === panel.mesh) {
+    const x = uv.x * panel.w, y = (1 - uv.y) * panel.h, on = hits.find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
+    if (on) spot = [(on.x + on.w / 2) / panel.w - .5, (.5 - (on.y + on.h / 2) / panel.h) * 1.25, on.w / panel.w, on.h / panel.h * 1.25];
+  } else if (object === map.mesh && state && !state.lobby && !onCard(uv)) {
+    const r = state.regions.find(r => r.id === regionAt(uv));
+    if (r && clickable().has(r.id)) spot = [((r.x * 12.4 - 36) / 1240 - .5) * 1.8, (.5 - (r.y * 10 - 34) / 765) * 1.11, 104 / 1240 * 1.8, 64 / 765 * 1.11];
+  }
+  if (!spot) return;
+  glow.visible = true; object.add(glow);
+  glow.position.set(spot[0], spot[1], .002); glow.scale.set(spot[2], spot[3], 1);
+}
 for (let i = 0; i < 2; i++) {
   const c = renderer.xr.getController(i);
-  c.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -2.5)])));
+  const beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({vertexColors:true, transparent:true}));
+  beam.geometry.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, .9, 1, 1, 1, .1], 4));
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(.007, 24), new THREE.MeshBasicMaterial({color:'#ffffff', depthTest:false, transparent:true, toneMapped:false}));
+  dot.renderOrder = 10; dot.visible = false; scene.add(dot);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color:'#ffffff', transparent:true, opacity:.16, depthWrite:false, toneMapped:false}));
+  glow.visible = false; scene.add(glow);
+  c.add(beam); beam.visible = false; pointers.push({c, beam, dot, glow});
+  c.addEventListener('connected', () => { beam.visible = true; }); c.addEventListener('disconnected', () => { beam.visible = dot.visible = glow.visible = false; });
   c.addEventListener('selectstart', () => startSelect(c));
   c.addEventListener('select', () => { if (!held.has(c)) { ray.setFromXRController(c); hitTest(); } });
   c.addEventListener('squeezestart', () => hold(c, holding ?? pointedAt(c, true) ?? (board.visible ? 'table' : panelName())));
@@ -1005,8 +1138,10 @@ async function offerHeadset() {
   button.onclick = async () => {
     if (session) return session.end();
     session = await navigator.xr.requestSession(mode, {optionalFeatures:['local-floor']});
-    session.addEventListener('end', () => { session = null; button.textContent = enter; scene.background = dark; panel.mesh.visible = false; });
+    session.addEventListener('end', () => { session = null; inHeadset = false; button.textContent = enter; scene.background = dark; panel.mesh.visible = false; });
     scene.background = session.environmentBlendMode === 'opaque' ? dark : null;
+    room.visible = scene.background === dark;
+    inHeadset = true; if (state) render();
     panel.mesh.visible = true; button.textContent = 'Leave XR';
     renderer.xr.setReferenceSpaceType('local-floor');
     await renderer.xr.setSession(session);
@@ -1015,6 +1150,8 @@ async function offerHeadset() {
   placeXr();
 }
 offerHeadset();
+// Without the font the headset falls back to the system's.
+loadFonts().catch(() => {});
 
-renderer.setAnimationLoop(() => { drag(); renderer.render(scene, camera); });
+renderer.setAnimationLoop(() => { if (!renderer.xr.isPresenting) return; drag(); aim(); renderer.render(scene, camera); });
 connect();
