@@ -1219,7 +1219,7 @@ function hitTest() {
   } else if (found.object === map.mesh) onCard(found.uv) ? dismissCard() : pickRegion(regionAt(found.uv));
 }
 // Moving and resizing. One hand holding a thing moves it and turns it to face you;
-// two hands also resize it as they move apart or together.
+// two hands on it also resize it as they move apart or together.
 const held = new Set();
 let grab = null, holding = null;   // holding is 'table', 'track', 'news', 'panel' or 'splash'
 const where = c => c.getWorldPosition(new THREE.Vector3());
@@ -1248,12 +1248,18 @@ function regrab() {
   else { const m = meshOf(holding); scene.updateMatrixWorld(); from = {at:m.getWorldPosition(new THREE.Vector3()), s:m.scale.x}; }
   grab = {from, at:middle(points), apart:points[1] ? points[0].distanceTo(points[1]) : 0};
 }
+// How much bigger two hands make a thing. The first 8 cm they move apart or together do nothing, so that
+// carrying it with both keeps its size. In all, 30 cm makes it about a quarter bigger or smaller.
+const SLACK = .08;
+function stretch(from, now) { const moved = now - from; return Math.exp(Math.sign(moved) * Math.max(0, Math.abs(moved) - SLACK)); }
+// The second hand only joins in if it takes hold of the same thing.
+const canJoin = (c, faces) => !holding || pointedAt(c, faces) === holding;
 function hold(c, name) { if (name) { holding ??= name; held.add(c); regrab(); } }
 function release(c) { if (held.delete(c)) { regrab(); keepPlace(); if (state) drawPanel(model()); } }
 function drag() {
   if (!grab) return;
   const points = [...held].map(where), by = middle(points).sub(grab.at);
-  const zoom = points[1] && grab.apart > .05 ? points[0].distanceTo(points[1]) / grab.apart : 1;
+  const zoom = points[1] ? stretch(grab.apart, points[0].distanceTo(points[1])) : 1;
   const head = renderer.xr.isPresenting ? renderer.xr.getCamera().position : camera.position;
   const facing = p => Math.atan2(head.x - p.x, head.z - p.z);
   if (holding === 'table') {
@@ -1269,8 +1275,8 @@ function drag() {
   }
   placeDisplays();
 }
-// A trigger or pinch holds if it is on the brass bar or a frame, or if the other hand is already holding.
-function startSelect(c) { if (holding || !pegAt(c)) hold(c, holding ?? pointedAt(c, false)); }
+// A trigger or pinch holds if it is on the table's front bar or a frame.
+function startSelect(c) { if (!pegAt(c) && canJoin(c, false)) hold(c, holding ?? pointedAt(c, false)); }
 // Each frame: end the beam where it lands, mark the spot, and light up what a press would choose.
 const pointers = [];
 function aim() {
@@ -1313,7 +1319,7 @@ for (let i = 0; i < 2; i++) {
   c.addEventListener('connected', () => { beam.visible = true; }); c.addEventListener('disconnected', () => { beam.visible = dot.visible = glow.visible = false; });
   c.addEventListener('selectstart', () => startSelect(c));
   c.addEventListener('select', () => { if (!held.has(c)) { ray.setFromXRController(c); hitTest(); } });
-  c.addEventListener('squeezestart', () => hold(c, holding ?? pointedAt(c, true) ?? (board.visible ? 'table' : panelName())));
+  c.addEventListener('squeezestart', () => { if (canJoin(c, true)) hold(c, holding ?? pointedAt(c, true) ?? (board.visible ? 'table' : panelName())); });
   for (const end of ['selectend', 'squeezeend', 'disconnected']) c.addEventListener(end, () => release(c));
   scene.add(c);
 }
