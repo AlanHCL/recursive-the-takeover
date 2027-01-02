@@ -39,7 +39,7 @@ function model() {
     SEATS.forEach((n, i) => {
       const mine = s.mine.includes(i);
       btn(n, () => send({type: mine ? 'release' : 'claim', seat: i}), mine || !s.taken[i], mine);
-      Object.assign(buttons.at(-1), {seat:i, note:mine ? 'You' : s.taken[i] ? 'Taken' : ''});
+      Object.assign(buttons.at(-1), {seat:i, note:mine ? 'You' : s.away[i] ? 'Away' : s.taken[i] ? 'Taken' : ''});
     });
     btn(s.mine.length ? 'Start game' : 'Watch the AI play', () => send({type:'start'}), s.mine.length > 0 || !s.taken.some(Boolean), s.mine.length > 0);
     return {lines, buttons};
@@ -346,7 +346,7 @@ function drawFlatTrack() {
   $('track').replaceChildren(el('div', 'Held now, and gained each turn. On the track: the price of each step, and the extra money a turn it brings.', {className:'caption'}), head,
     ...state.players.map((p, i) => {
       const lane = el('div', '', {className:`lane${i === state.turn ? ' now' : ''}${p.out ? ' out' : ''}`});
-      const name = el('b', `${label(p)}${p.human ? '' : ' (AI)'}${p.out ? ' out' : ''}`); name.style.color = p.color; name.prepend(flag(i));
+      const name = el('b', `${label(p)}${p.human ? state.away[i] && !state.mine.includes(i) ? ' (away)' : '' : ' (AI)'}${p.out ? ' out' : ''}`); name.style.color = p.color; name.prepend(flag(i));
       lane.append(name, ...RES.map((r, k) => {
         const num = el('span', String(p[r]), {className:changed(i, r) ? 'num changed' : 'num'});
         num.append(el('small', ` +${state.income[i][k]}`));
@@ -586,7 +586,7 @@ function drawHeadsetTrack() {
     g.globalAlpha = p.out ? .4 : 1;
     art(g, `f-${i}`, 20, y + 15, 48, 32);
     g.textAlign = 'left'; g.fillStyle = p.color; g.font = 'bold 38px Barlow, system-ui';
-    const name = `${label(p)}${p.human ? '' : ' (AI)'}${p.out ? ' out' : ''}`;
+    const name = `${label(p)}${p.human ? state.away[i] && !state.mine.includes(i) ? ' (away)' : '' : ' (AI)'}${p.out ? ' out' : ''}`;
     g.fillText(name, 82, y + 44, 300);
     RES.forEach((res, k) => {
       if (changed(i, res)) { g.strokeStyle = '#f2c75c'; g.lineWidth = 4; g.strokeRect(col(k) - 10, y + 7, 116, 48); }
@@ -803,7 +803,11 @@ function drawMoves(m) {
     });
     y += 90;
   }
-  for (const e of status.querySelectorAll('.notice')) { const win = e.classList.contains('win'); box(28, y, 968, 40, win ? '#1d1a17' : '#35201c', win ? '#f2c75c' : '#8a4a33', 8); write(e.textContent, 512, y + 28, 22, '#fff', 'center', '', 940); y += 48; }
+  for (const e of status.querySelectorAll('.notice')) { const win = e.classList.contains('win'); box(28, y, 968, 40, win ? '#1d1a17' : '#35201c', win ? '#f2c75c' : '#8a4a33', 8); 
+    const kick = e.querySelector('button');
+    if (kick) { write(e.firstChild.textContent, 44, y + 28, 22, '#fff', 'left', '', 720); plain({text:kick.textContent, on:true, hl:true, fn:() => kick.click()}, 776, y + 2, 218, 36); }
+    else write(e.textContent, 512, y + 28, 22, '#fff', 'center', '', 940);
+    y += 48; }
   for (const e of status.querySelectorAll('.hint')) { write(e.textContent, 32, y + 24, 22, '#9aa5bd', 'left', '', 960); y += 36; }
   if (state.phase === 'reveal') return drawHeadsetReveal(y);
   // The moves, in the same groups as the page, with End turn last.
@@ -991,7 +995,20 @@ function drawStatus() {
   else if (!mine) hint(`Waiting for ${label(p)}…`);
   else if (picking) hint(`${NAMES[picking]}: choose a target${s.options.find(o => o.action === picking).targets.some(t => typeof t.target === 'string') ? ', here or on the map' : ''}.`, true);
   else hint(targetsOf('invest').length ? 'Choose an action, or click a dashed region on the map.' : 'Choose an action or end your turn.');
+  if (s.phase !== 'over') out.push(...awayNotes());
   $('status').replaceChildren(...out);
+}
+// Players who have gone: after a minute anyone playing can hand their country to the AI.
+const nameOf = i => state.players?.[i].country ?? SEATS[i];
+const kickButton = i => el('button', `Kick ${nameOf(i)}`, {onclick:() => send({type:'kick', seat:i})});
+function awayNotes() {
+  return state.away.flatMap((how, i) => {
+    if (!how || state.mine.includes(i)) return [];
+    const note = el('div', '', {className:'notice away'}), can = how === 'kick' && state.mine.length && state.phase !== 'reveal';
+    note.append(el('span', how === 'kick' ? `${nameOf(i)}’s player is away.${can ? ' The AI can take over.' : ''}` : `${nameOf(i)}’s player has left. You can kick them after a minute.`));
+    if (can) note.append(kickButton(i));
+    return [note];
+  });
 }
 // Keeps each group together, with End turn (no group) last.
 const ORDER = ['Territory', 'Grow', 'Rivals', undefined];
@@ -1112,7 +1129,8 @@ function drawSplash(m) {
   $('options').hidden = $('sound').hidden = lobby;
   if (lobby) {
     $('menu').replaceChildren(el('h2', 'Choose your country'), seatGrid(m.buttons.filter(b => b.seat !== undefined)),
-      el('p', 'The AI plays any country nobody picks.'), ...m.buttons.filter(b => b.seat === undefined).map(asButton));
+      el('p', 'The AI plays any country nobody picks.'), ...m.buttons.filter(b => b.seat === undefined).map(asButton),
+      ...(state.mine.length ? state.away.flatMap((how, i) => how === 'kick' && !state.mine.includes(i) ? [kickButton(i)] : []) : []));
     return;
   }
   const items = [el('p', `A game is under way (round ${state.round}).`),
@@ -1168,6 +1186,10 @@ function drawInvite() {
 }
 
 // ---- input
+// Now and then tells the server that the player is still here, so that thinking is not taken for having left.
+let toldActive = 0;
+function active() { if (Date.now() - toldActive > 10000 && ws?.readyState === 1) { toldActive = Date.now(); send({type:'active'}); } }
+for (const sign of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove']) addEventListener(sign, active, {passive:true, capture:true});
 document.addEventListener('click', e => { if (e.isTrusted && e.target.closest?.('button, .tile.open, .tile.target')) play('click'); });
 const ray = new THREE.Raycaster();
 // Where a pointer lands on the map picture, in the SVG's own units.
@@ -1322,5 +1344,5 @@ offerHeadset();
 // Without the font the headset falls back to the system's.
 loadFonts().catch(() => {});
 
-renderer.setAnimationLoop(() => { if (!renderer.xr.isPresenting) return; drag(); aim(); renderer.render(scene, camera); });
+renderer.setAnimationLoop(() => { if (!renderer.xr.isPresenting) return; active(); drag(); aim(); renderer.render(scene, camera); });
 connect();

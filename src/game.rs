@@ -479,6 +479,15 @@ impl Game {
         true
     }
 
+    /// The AI takes over from a person who has gone, even while the game waits for their bid.
+    pub fn retire(&mut self, seat: usize) -> bool {
+        if seat >= N || !self.players[seat].human || !matches!(self.phase, Phase::Action | Phase::Contain(_)) { return false; }
+        self.players[seat].human = false;
+        self.say(format!("{} was away, so the AI takes over.", self.name(seat)));
+        self.resolve_if_ready();
+        true
+    }
+
     /// What a seat can bid: each point costs 2 money, 1 compute and 1 talent.
     pub fn max_bid(&self, seat: usize) -> i32 { let p = &self.players[seat]; BID_MAX.min(p.money / BID_MONEY).min(p.compute).min(p.talent) }
 

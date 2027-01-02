@@ -78,6 +78,7 @@ h1{font-size:18px;margin:0}h2{font-size:14px;margin:12px 0 4px;color:var(--dim)}
 .res{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.res div{background:var(--ink);box-shadow:inset 0 0 0 1px #1e293f;border-radius:10px;padding:6px 4px;text-align:center}
 .res b{font-size:23px;line-height:1.1;vertical-align:middle}.res .icon{width:20px;height:20px;margin-left:6px;vertical-align:middle}.res small{display:block;color:var(--gain);font-size:13px}
 .notice{background:#35201c;border:1px solid #8a4a33;border-radius:8px;padding:8px 10px;font-size:14px}
+.notice.away{display:flex;align-items:center;gap:10px;background:var(--raised);border-color:var(--edge)}.notice.away span{flex:1}.notice.away button{background:var(--text);border-color:#fff;color:var(--ink);font-weight:700;white-space:nowrap;min-height:34px}
 .notice.win{background:#1d1a17;border-color:var(--gold);color:var(--gold);font-size:20px;font-weight:700;text-align:center}
 .hint{color:var(--dim);font-size:14px}
 #sidetabs{display:flex;gap:3px;padding:3px;background:var(--ink);border-radius:10px;flex:none}
@@ -278,8 +279,10 @@ body[data-tab=news] #news{display:block}body[data-side=news] #buttons{display:fl
 <h3>Cyber attack</h3>
 <p>When someone reaches step 10, each rival secretly bids 0 to 12. Each point costs 2 money, 1 chip and 1 talent. The bids are then turned over one at a time, lowest first. Every 4 points in the total knock the leader back 1 step and end their turn. A total under 4 means the leader wins.</p>
 <p>A country with no regions is out.</p>
+<h3>If someone leaves</h3>
+<p>A player who has left for 60 seconds, or kept everyone waiting that long without touching the game, can be kicked. The AI takes over. They can take the country back from Options.</p>
 </div></details>
 </div></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body></html>
