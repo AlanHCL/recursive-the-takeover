@@ -316,6 +316,8 @@ mod tests {
         let mut r = Room::default();
         for (who, seat) in [("ann", 0), ("bob", 1)] { r.arrive(who); r.apply(who, Msg::Claim { seat }); }
         r.apply("ann", Msg::Start);
+        // Ann first, so that the tests know whose turn it is.
+        r.game = Some(Game::opened_by([true, true, false, false], 1, 0));
         r
     }
 
