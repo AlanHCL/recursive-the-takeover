@@ -1,13 +1,14 @@
 // Thin client: draws the server's state and sends what the player clicked.
 import * as THREE from 'three';
 import { LAND } from './land.js';
+import { play, playChange, soundOn, setSound } from './sound.js';
 
-const NAMES = {invest:'Invest',university:'Build a University',fab:'Build a Fab',market:'Build a Market',research:'Research',fortify:'Protect: raise loyalty',stealchips:'Spy: steal chips',stealtalent:'Spy: steal talent',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
+const NAMES = {invest:'Invest',university:'Build a University',fab:'Build a Fab',market:'Build a Market',research:'Research',trade:'Trade talent for a chip',fortify:'Protect: raise loyalty',stealchips:'Spy: steal chips',stealtalent:'Spy: steal talent',sabotage:'Sabotage',push:'Raise tension',attack:'Attack'};
 // How the actions are grouped in the side menu.
-const GROUPS = {invest:'Territory', fortify:'Territory', attack:'Territory', university:'Grow', fab:'Grow', market:'Grow', research:'Grow',
+const GROUPS = {invest:'Territory', fortify:'Territory', attack:'Territory', university:'Grow', fab:'Grow', market:'Grow', research:'Grow', trade:'Grow',
   stealchips:'Rivals', stealtalent:'Rivals', sabotage:'Rivals', push:'Rivals'};
 // The picture beside each action.
-const ACT_ICON = {invest:'i-invest', fortify:'i-shield', attack:'i-attack', university:'i-uni', fab:'i-fab', market:'i-market', research:'i-research',
+const ACT_ICON = {invest:'i-invest', fortify:'i-shield', attack:'i-attack', university:'i-uni', fab:'i-fab', market:'i-market', research:'i-research', trade:'i-trade',
   stealchips:'i-spy', stealtalent:'i-spy', sabotage:'i-sabotage', push:'i-push'};
 const GIVES = {chips:'chips +2 compute',energy:'energy +1 compute',talent:'talent +1 talent',market:'market +1 money'};
 const SEATS = ['America','Europe','China','Brazil'];
@@ -25,7 +26,7 @@ addEventListener('hashchange', () => location.reload());
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   ws.onopen = () => send({type:'hello', token, room:location.hash.slice(1)});
-  ws.onmessage = e => { const next = JSON.parse(e.data); if (!next.options?.some(o => o.action === picking && o.targets.length)) picking = null; state = next; render(); };
+  ws.onmessage = e => { const next = JSON.parse(e.data); if (!next.options?.some(o => o.action === picking && o.targets.length)) picking = null; const was = state; state = next; playChange(was, next); render(); };
   ws.onclose = () => { $('status').textContent = 'Disconnected. Retrying…'; setTimeout(connect, 1000); };
 }
 
@@ -65,6 +66,8 @@ function model() {
       const q = s.players[seat];
       for (let n = 0; n <= Math.min(12, Math.floor(q.money / 2), q.compute, q.talent); n++) btn(`Bid ${n}`, () => send({type:'bid', seat, bid:n}), true, false, {money:2 * n, compute:n, talent:n});
     }
+  } else if (s.phase === 'reveal') {
+    lines.push(...revealWords());
   } else if (!s.mine.includes(s.turn)) {
     lines.push(`${label(p)} is playing…`);
   } else {
@@ -77,6 +80,7 @@ function model() {
       for (const t of o.targets) {
         const name = typeof t.target === 'string' ? s.regions.find(r => r.id === t.target).name : label(s.players[t.target]);
         btn(name, () => { send({type:'act', action:o.action, target:t.target}); picking = null; }, true, false, t);
+        buttons.at(-1).note = t.does;
         if (typeof t.target === 'number') buttons.at(-1).flag = t.target;
         // A region shows who holds it, after its name. Neutral ones show nothing.
         else buttons.at(-1).owner = s.regions.find(r => r.id === t.target).owner;
@@ -89,7 +93,8 @@ function model() {
         const single = o.targets[0]?.target === null;
         btn(NAMES[o.action],
           () => { if (single) send({type:'act', action:o.action, target:null}); else { picking = o.action; render(); } }, o.targets.length > 0, false, o.cost);
-        Object.assign(buttons.at(-1), {group:GROUPS[o.action], act:ACT_ICON[o.action]});
+        Object.assign(buttons.at(-1), {group:GROUPS[o.action], act:ACT_ICON[o.action], why:o.why, note:o.why ?? (single ? o.targets[0].does : ''),
+          short:o.why ? RES.filter(r => o.cost[r] > s.players[s.turn][r]) : []});
       }
       btn('End turn', () => send({type:'end'}));
       buttons.at(-1).primary = true;
@@ -104,6 +109,8 @@ const svg = (tag, attrs, text) => { const e = document.createElementNS('http://w
 // neighbour, or protect your own region if rivals have points there.
 // The server only lists regions you can act on and afford.
 const targetsOf = action => state.options?.find(o => o.action === action)?.targets.map(t => t.target) ?? [];
+// What choosing a region would do now, in the server's words.
+const previewOf = id => state.options?.find(o => o.action === (picking || 'invest'))?.targets.find(t => t.target === id)?.does;
 const clickable = () => new Set(targetsOf(picking || 'invest'));
 function pickRegion(id) {
   if (!clickable().has(id)) return;
@@ -304,6 +311,14 @@ function drawMap() {
     r.dep.map((v, i) => [v, i]).filter(([v]) => v).forEach(([v, i], n) => tile.append(
       svg('rect', {x:24 - n * 39, y:25, width:37, height:18, rx:9, fill:'#0a0f1a', stroke:state.players[i].color, 'stroke-width':2}),
       flag(i, {x:30 - n * 39, y:29, width:15, height:10}), svg('text', {x:52 - n * 39, y:39, class:'dep'}, v)));
+    // A tab on the top edge says what choosing the region would do.
+    const does = open && previewOf(r.id);
+    if (does) {
+      const takes = does.startsWith('Takes'), words = takes ? 'Takes it' : does.replace(/^Then (\d+) more.*/, '$1 more after').replace(' a turn', '').replace('Loyalty ', '');
+      const w = words.length * 6.3 + 14;
+      tile.append(svg('rect', {x:52 - w, y:-51, width:w, height:17, rx:8.5, class:takes ? 'tab takes' : 'tab'}), svg('text', {x:52 - w / 2, y:-38, class:takes ? 'tab-words takes' : 'tab-words'}, words));
+      tile.firstChild.textContent += ` ${NAMES[picking || 'invest']}: ${does}.`;
+    }
     tile.append(svg('rect', {...card, class:'flash'}));
     tile.addEventListener('click', () => pickRegion(r.id));
     return tile;
@@ -599,9 +614,20 @@ function wrap(g, text, x, y, width, line) {
   g.fillText(row, x, y);
   return y + line;
 }
+function write2(g, words, x, y, size, colour, weight = '') { g.fillStyle = colour; g.font = `${weight} ${size}px Barlow, system-ui`; g.fillText(words, x, y); }
 // This round's news from the top down, so that lines already there never move; a new round starts a new page.
 function drawHeadsetNews() {
   clear(news);
+  if (guide !== null) {
+    const g = news.g, step = GUIDE[guide];
+    write2(g, `${guide + 1} of ${GUIDE.length}`, 40, 64, 32, '#f2c75c'); write2(g, step.title, 40, 130, 60, '#fff', 'bold');
+    g.fillStyle = '#e9edf6'; g.font = '42px Barlow, system-ui'; wrap(g, step.text, 40, 200, 1960, 52);
+    for (const [x, words, fill, ink] of [[40, guide === GUIDE.length - 1 ? 'Got it' : 'Next', '#e9edf6', '#0a0f1a'], [360, 'Skip', '#1a2438', '#e9edf6']]) {
+      g.fillStyle = fill; g.beginPath(); g.roundRect(x, 318, 290, 76, 14); g.fill();
+      g.textAlign = 'center'; write2(g, words, x + 145, 370, 40, ink, 'bold'); g.textAlign = 'left';
+    }
+    news.tex.needsUpdate = true; return;
+  }
   const g = news.g, start = state.log.findIndex(l => /^Round \d+\.$/.test(l));
   const lines = state.log.slice(0, start < 0 ? state.log.length : start).reverse();
   const last = start < 0 ? undefined : state.log.slice(start + 1, start + 4).find(l => Object.keys(EVENTS).some(t => l.startsWith(`${t}: `)));
@@ -676,9 +702,10 @@ function actionRow(b, x, y, w, h) {
   let end = x + w - 16;
   for (const [res, n] of spends(b).reverse()) {
     art(g, `i-${res}`, end - 32, y + h / 2 - 16, 32);
-    write(n, end - 38, mid, 26, '#fff', 'right');
+    write(n, end - 38, mid, 26, b.short?.includes(res) ? '#ff8a5c' : '#fff', 'right');
     end -= 38 + g.measureText(n).width + 22;
   }
+  if (b.note && !b.seat) write(b.note, end - 8, mid, 23, b.note.startsWith('Takes') ? '#8fd6a8' : '#c6cfe0', 'right');
   g.globalAlpha = 1;
   if (b.on) press(x, y, w, h, b.fn);
 }
@@ -749,7 +776,7 @@ function drawMoves(m) {
   plain({text:'Reset layout', on:true, fn:resetLayout}, 832, 72, 172, 42);
   plain(leaveXr, 644, 16, 172, 50);
   // Whose turn it is.
-  const shown = state.phase === 'over' ? state.winner : state.phase === 'contain' ? state.contain.leader : state.turn;
+  const shown = state.phase === 'over' ? state.winner : attacked() ? state.contain.leader : state.turn;
   box(28, 140, 968, 88, '#1a2438');
   box(28, 140, 968, 88, state.players[shown].color + '44', state.players[shown].color + '99');
   art(g, `f-${shown}`, 58, 160, 72, 48);
@@ -778,6 +805,7 @@ function drawMoves(m) {
   }
   for (const e of status.querySelectorAll('.notice')) { const win = e.classList.contains('win'); box(28, y, 968, 40, win ? '#1d1a17' : '#35201c', win ? '#f2c75c' : '#8a4a33', 8); write(e.textContent, 512, y + 28, 22, '#fff', 'center', '', 940); y += 48; }
   for (const e of status.querySelectorAll('.hint')) { write(e.textContent, 32, y + 24, 22, '#9aa5bd', 'left', '', 960); y += 36; }
+  if (state.phase === 'reveal') return drawHeadsetReveal(y);
   // The moves, in the same groups as the page, with End turn last.
   const list = grouped(m.buttons.filter(b => !b.menu));
   const columns = list.length > 13 && !list.some(b => b.group) ? 2 : 1;
@@ -789,6 +817,125 @@ function drawMoves(m) {
     actionRow(b, 28, y, 968, b.primary ? 62 : 48); y += b.primary ? 70 : 53;
   });
 }
+// ---- the cyber attack: the bids are turned over one at a time, with a running total
+const PER_STEP = 4;
+// What the bids so far add up to, as [headline, detail].
+function revealWords() {
+  const {leader, down, total, steps} = state.contain, who = label(state.players[leader]), n = `${steps} step${steps === 1 ? '' : 's'}`;
+  if (down.length) return [`Cyber attack on ${who}`, steps ? `Enough to knock ${who} back ${n} so far` : `${PER_STEP - total} more needed to stop ${who}`];
+  return steps ? [`${who} is knocked back ${n}`, `Down to step ${state.players[leader].progress - steps}`] : ['The attack fails', `${who} wins the race`];
+}
+// Who has bid what, in seat order. A bid still face down has no number.
+const revealCards = () => state.players.map((_, i) => i).filter(i => state.contain.down.includes(i) || state.contain.bids.some(b => b[0] === i))
+  .map(i => ({seat:i, bid:state.contain.bids.find(b => b[0] === i)?.[1], fresh:state.contain.bids.at(-1)?.[0] === i}));
+let revealed = -1;
+function drawReveal() {
+  const box = $('reveal'), on = !state.lobby && state.phase === 'reveal';
+  box.hidden = !on;
+  if (!on) { revealed = -1; return; }
+  const {leader, bids, total, steps, down} = state.contain, [head, detail] = revealWords();
+  // Someone else joining or leaving sends the state again; only a new bid is animated.
+  const fresh = revealed !== bids.length; revealed = bids.length;
+  const card = el('div', '', {className:`reveal-card${down.length ? '' : steps ? ' stopped' : ' failed'}`});
+  card.style.setProperty('--seat', state.players[leader].color);
+  const row = el('div', '', {className:'bids'});
+  for (const c of revealCards()) {
+    const one = el('div', '', {className:`bid${c.bid === undefined ? ' down' : ''}${c.fresh && fresh ? ' fresh' : ''}`});
+    one.style.setProperty('--seat', state.players[c.seat].color);
+    one.append(flag(c.seat), el('small', label(state.players[c.seat])), el('b', c.bid === undefined ? '?' : String(c.bid)));
+    row.append(one);
+  }
+  const sum = el('p', '', {className:'sum'}); sum.append(el('b', String(total)), ' points bid');
+  // One block for every 4 points, and always room for the next.
+  const meter = el('div', '', {className:'meter'});
+  for (let k = 0; k < Math.max(3, Math.floor(total / PER_STEP) + 1); k++) {
+    const part = el('i', ''); part.style.setProperty('--full', `${Math.min(1, Math.max(0, total / PER_STEP - k)) * 100}%`);
+    part.append(el('span', `−${k + 1}`)); meter.append(part);
+  }
+  const title = el('h2', head); title.prepend(flag(leader));
+  card.append(title, row, sum, meter, el('p', detail, {className:'detail'}));
+  box.replaceChildren(card);
+}
+function drawHeadsetReveal(y) {
+  const g = panel.g, {total, down, steps} = state.contain, [head, detail] = revealWords(), cards = revealCards(), w = 300;
+  write(head, 512, y + 56, 46, '#fff', 'center', 'bold', 960); y += 90;
+  cards.forEach((c, n) => {
+    const x = 512 + (n - (cards.length - 1) / 2) * 324 - w / 2, colour = state.players[c.seat].color;
+    box(x, y, w, 300, '#0a0f1a', c.bid === undefined ? '#33415f' : colour, 18);
+    if (c.bid !== undefined) box(x, y, w, 300, colour + '30', colour, 18);
+    art(g, `f-${c.seat}`, x + w / 2 - 36, y + 26, 72, 48);
+    write(label(state.players[c.seat]), x + w / 2, y + 112, 28, '#c6cfe0', 'center');
+    write(c.bid === undefined ? '?' : c.bid, x + w / 2, y + 240, 120, c.bid === undefined ? '#7b86a0' : '#fff', 'center', 'bold');
+  });
+  y += 350;
+  write(`${total} points bid`, 512, y + 40, 44, '#fff', 'center', 'bold'); y += 76;
+  const parts = Math.max(3, Math.floor(total / PER_STEP) + 1), each = 960 / parts;
+  for (let k = 0; k < parts; k++) {
+    const full = Math.min(1, Math.max(0, total / PER_STEP - k));
+    box(32 + k * each, y, each - 8, 44, '#263149', null, 8);
+    if (full) box(32 + k * each, y, (each - 8) * full, 44, '#ff8a5c', null, 8);
+    write(`−${k + 1}`, 32 + k * each + each / 2, y + 32, 26, full === 1 ? '#0a0f1a' : '#9aa5bd', 'center', 'bold');
+  }
+  write(detail, 512, y + 110, 36, down.length ? '#c6cfe0' : steps ? '#8fd6a8' : '#ff8a5c', 'center', 'bold', 960);
+}
+
+// ---- the guided first turn
+// Each step points at part of the page; `tab` is where that is on a phone. `done` moves on by itself once the player has done it.
+const GUIDE = [
+  {title:'You have 3 actions a turn', text:'The dots show how many are left. Below them is what you hold: money, chips and talent.', at:'#status', tab:'actions'},
+  {title:'This is the race', text:'Be first to step 10. Each step costs chips and talent, shown on the track.', at:'#track', tab:'track'},
+  {title:'Take a region', text:'Dashed regions are next to yours. Press one marked “Takes it”. Each region pays you every turn.', at:'#map', tab:'map', done:(was, now) => now.actions < was.actions},
+  {title:'Your other moves', text:'Research climbs the track. Markets, Fabs and Universities raise your income. A greyed-out move says what it needs.', at:'#buttons', tab:'actions'},
+  {title:'End your turn', text:'Use up your actions, or press End turn to save the rest of your money. Then the others play.', at:'#buttons .primary', tab:'actions'},
+];
+let guide = null, guideFrom = null, guideWanted = true;
+try { guideWanted = localStorage.getItem('guided') !== 'yes'; } catch { /* shown every time */ }
+function guideTo(n) {
+  if (n >= GUIDE.length) return endGuide();
+  guide = n; guideFrom = state;
+  if (small.matches) showTab(GUIDE[n].tab); else showSide('actions');
+  $(GUIDE[n].at.slice(1).split(' ')[0]).scrollTop = 0;
+  render();
+}
+function endGuide() {
+  guide = null; guideWanted = false;
+  try { localStorage.setItem('guided', 'yes'); } catch { /* not kept */ }
+  render();
+}
+// Starts on the player's own turn, moves on when they do what it asks, and stops when the turn is over.
+function followGuide() {
+  const playable = !state.lobby && state.phase === 'action' && state.mine.includes(state.turn);
+  if (guide === null) { if (guideWanted && playable && !menuOpen && state.actions === 3) guideTo(0); return; }
+  if (!playable || state.turn !== guideFrom.turn || state.round !== guideFrom.round) { state.lobby ? guide = null : endGuide(); return; }
+  if (GUIDE[guide].done?.(guideFrom, state)) guideTo(guide + 1);
+}
+function drawGuide() {
+  const on = guide !== null && !state.lobby && !menuOpen;
+  $('coach').hidden = $('spot').hidden = !on;
+  if (!on) return;
+  const step = GUIDE[guide], last = guide === GUIDE.length - 1, row = el('div', '', {className:'coach-row'});
+  row.append(el('small', `${guide + 1} of ${GUIDE.length}`), el('button', 'Skip', {className:'link', onclick:endGuide}),
+    el('button', last ? 'Got it' : 'Next', {className:'on', onclick:() => guideTo(guide + 1)}));
+  $('coach').replaceChildren(el('b', step.title), el('p', step.text), row);
+  placeGuide();
+}
+// The note sits beside what it is about: under it, over it, to its left, or else inside its lower edge.
+function placeGuide() {
+  if (guide === null || $('coach').hidden) return;
+  const target = document.querySelector(GUIDE[guide].at);
+  if (!target) return;
+  const note = $('coach'), t = target.getBoundingClientRect(), gap = 12, W = innerWidth, H = innerHeight, {offsetWidth:w, offsetHeight:h} = note;
+  Object.assign($('spot').style, {left:`${t.left - 4}px`, top:`${t.top - 4}px`, width:`${t.width + 8}px`, height:`${t.height + 8}px`});
+  let x = t.left + t.width / 2 - w / 2, y = t.bottom + gap;
+  if (y + h > H - gap) y = t.top - h - gap;
+  if (y < gap) {
+    y = Math.min(t.bottom, H) - h - gap;
+    if (t.left > w + 2 * gap) { x = t.left - w - gap; y = t.top + gap; }
+  }
+  note.style.left = `${within(x, gap, W - w - gap)}px`; note.style.top = `${within(y, gap, H - h - gap)}px`;
+}
+addEventListener('resize', () => placeGuide());
+
 function drawPanel(m) {
   const splash = !$('splash').hidden; hits = [];
   board.visible = !splash;
@@ -799,6 +946,8 @@ function drawPanel(m) {
 }
 
 // ---- side panel
+// While bids are made and turned over, the country under attack is shown instead of whose turn it is.
+const attacked = () => state.phase === 'contain' || state.phase === 'reveal';
 function el(tag, text, attrs = {}) { const e = document.createElement(tag); e.textContent = text; Object.assign(e, attrs); return e; }
 // The top of the side menu: whose turn it is, how tense the world is, and what you hold.
 function drawStatus() {
@@ -807,9 +956,9 @@ function drawStatus() {
   const shown = s.phase === 'over' ? s.winner : s.turn;
   const turn = el('div', '', {className:'turn'}), who = el('div', '');
   turn.style.setProperty('--seat', s.players[shown].color);
-  who.append(el('small', s.phase === 'over' ? 'Winner' : s.phase === 'contain' ? 'Cyber attack' : mine ? 'Your turn' : 'Now playing'),
-    el('b', label(s.players[s.phase === 'contain' ? s.contain.leader : shown])));
-  turn.append(flag(s.phase === 'contain' ? s.contain.leader : shown), who);
+  who.append(el('small', s.phase === 'over' ? 'Winner' : attacked() ? 'Cyber attack' : mine ? 'Your turn' : 'Now playing'),
+    el('b', label(s.players[attacked() ? s.contain.leader : shown])));
+  turn.append(flag(attacked() ? s.contain.leader : shown), who);
   if (mine && s.phase === 'action') {
     const left = el('span', '', {className:'pips', role:'img', ariaLabel:`${s.actions} actions left`, title:`${s.actions} actions left`});
     left.append(...pips(s.actions, 3)); turn.append(left);
@@ -837,7 +986,8 @@ function drawStatus() {
     notice(`${label(s.players[s.contain.leader])} reached self-improvement. Every 4 points bid knocks them back a step.`);
     const voter = s.contain.waiting.find(i => s.mine.includes(i));
     hint(voter === undefined ? 'Waiting for the other players to bid…' : `${label(s.players[voter])}: bid in secret.`, true);
-  } else if (!s.mine.length) hint('You are watching. Use Options to take a country.');
+  } else if (s.phase === 'reveal') hint('The bids are in.', true);
+  else if (!s.mine.length) hint('You are watching. Use Options to take a country.');
   else if (!mine) hint(`Waiting for ${label(p)}…`);
   else if (picking) hint(`${NAMES[picking]}: choose a target${s.options.find(o => o.action === picking).targets.some(t => typeof t.target === 'string') ? ', here or on the map' : ''}.`, true);
   else hint(targetsOf('invest').length ? 'Choose an action, or click a dashed region on the map.' : 'Choose an action or end your turn.');
@@ -857,6 +1007,8 @@ function drawActions(list) {
     const name = el('span', b.text, {className:'name'});
     if (b.owner != null) name.append(' ', flag(b.owner));
     const parts = [name];
+    if (b.note) parts.push(el('span', b.note, {className:b.note.startsWith('Takes') ? 'note good' : 'note'}));
+    spends(b).forEach(([res], n) => { if (b.short?.includes(res)) e.querySelectorAll('.cost')[n].classList.add('short'); });
     if (b.flag !== undefined) parts.unshift(flag(b.flag));
     if (b.act) { const mark = svg('svg', {class:'icon act', 'aria-hidden':'true'}); mark.append(svg('use', {href:`#${b.act}`})); parts.unshift(mark); }
     e.prepend(...parts);
@@ -880,6 +1032,13 @@ function seatGrid(list) {
 // The splash screen holds everything about the game itself; the side panel only the player's moves.
 let inHeadset = false;   // the headset's pictures are only drawn while someone is wearing it
 let menuOpen = false, greeted = false, ending = false;
+function drawSound() {
+  const b = $('sound'), on = soundOn();
+  b.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on'); b.title = on ? 'Sound is on' : 'Sound is off';
+  b.firstElementChild.firstElementChild.setAttribute('href', on ? '#t-sound' : '#t-mute');
+}
+const flipSound = () => { setSound(!soundOn()); drawSound(); if (state) render(); };
+$('sound').onclick = flipSound; drawSound();
 $('options').onclick = () => { menuOpen = true; ending = false; render(); };
 // The resources a button spends, as [name, amount] pairs.
 const spends = b => RES.filter(r => b.cost?.[r]).map(r => [r, b.cost[r]]);
@@ -950,7 +1109,7 @@ small.addEventListener('change', () => { if (state) render(); else placeXr(); })
 function drawSplash(m) {
   const lobby = state.lobby;
   $('splash').hidden = !(lobby || menuOpen);
-  $('options').hidden = lobby;
+  $('options').hidden = $('sound').hidden = lobby;
   if (lobby) {
     $('menu').replaceChildren(el('h2', 'Choose your country'), seatGrid(m.buttons.filter(b => b.seat !== undefined)),
       el('p', 'The AI plays any country nobody picks.'), ...m.buttons.filter(b => b.seat === undefined).map(asButton));
@@ -958,6 +1117,8 @@ function drawSplash(m) {
   }
   const items = [el('p', `A game is under way (round ${state.round}).`),
     el('button', 'Back to the game', {className:'on', onclick:() => { menuOpen = false; render(); }})];
+  if (state.mine.length) items.push(el('button', 'Guide me through a turn', {onclick:() => { guideWanted = true; guide = null; menuOpen = false; render(); }}));
+  items.push(el('button', soundOn() ? 'Turn sound off' : 'Turn sound on', {onclick:flipSound}));
   const seats = m.buttons.filter(b => b.menu);
   if (seats.length) items.push(el('h2', 'Take over a country'), seatGrid(seats));
   for (const i of state.mine) items.push(el('button', `Hand ${state.players[i].country} to the AI`,
@@ -991,19 +1152,23 @@ function render() {
   drawSplash(m);
   placeXr();
   $('tabs').hidden = state.lobby;
+  drawReveal();
   followTurn();
   markCard();
   drawInvite();
   drawPanel(m);
+  followGuide();
+  drawGuide();
 }
 function drawInvite() {
   const here = state.people === 1 ? 'only you are here' : `${state.people} browsers are here`;
   const copy = el('button', 'Copy invite link', {className:'link', onclick:() => navigator.clipboard?.writeText(location.href).then(() => { copy.textContent = 'Link copied'; })});
   const fresh = el('button', 'New game', {className:'link', onclick:() => { location.hash = newCode(); }});
-  $('invite').replaceChildren(el('div', `Game ${location.hash.slice(1)} · ${here}`), copy, fresh);
+  $('invite').replaceChildren(el('div', `Game ${location.hash.slice(1)} · ${here}`), copy, fresh, el('button', soundOn() ? 'Turn sound off' : 'Turn sound on', {className:'link', onclick:flipSound}));
 }
 
 // ---- input
+document.addEventListener('click', e => { if (e.isTrusted && e.target.closest?.('button, .tile.open, .tile.target')) play('click'); });
 const ray = new THREE.Raycaster();
 // Where a pointer lands on the map picture, in the SVG's own units.
 function onCard(uv) {
@@ -1024,7 +1189,11 @@ function hitTest() {
   if (!found) return;
   if (found.object === panel.mesh) {
     const x = found.uv.x * panel.w, y = (1 - found.uv.y) * panel.h;
-    hits.find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h)?.fn();
+    const hit = hits.find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
+    if (hit) { play('click'); hit.fn(); }
+  } else if (found.object === news.mesh && guide !== null) {
+    const x = found.uv.x * news.w, y = (1 - found.uv.y) * news.h;
+    if (y >= 318 && y <= 394) { if (x >= 40 && x <= 330) guideTo(guide + 1); else if (x >= 360 && x <= 650) endGuide(); }
   } else if (found.object === map.mesh) onCard(found.uv) ? dismissCard() : pickRegion(regionAt(found.uv));
 }
 // Moving and resizing. One hand holding a thing moves it and turns it to face you;

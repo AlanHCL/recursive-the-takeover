@@ -12,7 +12,7 @@ use tower_http::services::ServeDir;
 
 /// One game and the people in it.
 #[derive(Default)]
-struct Room { seats: [Option<String>; game::N], game: Option<Game>, connected: usize, empty_since: Option<Instant> }
+struct Room { seats: [Option<String>; game::N], game: Option<Game>, connected: usize, empty_since: Option<Instant>, next_bid: Option<Instant> }
 
 /// Games by invite code. Memory is bounded: empty games expire and the count is capped.
 type Rooms = HashMap<String, Room>;
@@ -97,15 +97,22 @@ impl Room {
                 let waiting: Vec<usize> = c.rivals.iter().copied().filter(|&i| g.players[i].human && !c.bids.contains_key(&i)).collect();
                 ("contain", json!({"leader": c.leader, "waiting": waiting}), None)
             }
+            // Bids still face down are not sent, only who made them.
+            Phase::Reveal(r) => {
+                let (up, down) = r.bids.split_at(r.shown);
+                let mut waiting: Vec<usize> = down.iter().map(|b| b.0).collect();
+                waiting.sort();
+                ("reveal", json!({"leader": r.leader, "bids": up, "down": waiting, "total": r.total(), "steps": g.knocked_back(r.leader, r.total())}), None)
+            }
             Phase::Over(w) => ("over", Value::Null, Some(*w)),
         };
         let mut options = vec![];
         if phase == "action" && mine.contains(&g.turn) {
             for a in ACTIONS {
-                let targets: Vec<Value> = g.targets(a).into_iter().map(|t| { let (money, compute, talent) = g.cost(a); json!({"target": t, "money": money, "compute": compute, "talent": talent}) }).collect();
+                let targets: Vec<Value> = g.targets(a).into_iter().map(|t| { let (money, compute, talent) = g.cost(a); json!({"does": g.effect(a, &t), "target": t, "money": money, "compute": compute, "talent": talent}) }).collect();
                 // What to print on the button, even when nothing can be targeted right now.
                 let (money, compute, talent) = g.cost(a);
-                options.push(json!({"action": a, "targets": targets, "cost": {"money": money, "compute": compute, "talent": talent}}));
+                options.push(json!({"action": a, "targets": targets, "why": g.blocked(a), "cost": {"money": money, "compute": compute, "talent": talent}}));
             }
         }
         json!({"lobby": false, "mine": mine, "taken": taken, "people": self.connected, "phase": phase, "contain": contain, "winner": winner, "options": options,
@@ -180,7 +187,18 @@ async fn main() {
             rooms.retain(|_, r| r.empty_since.map_or(true, |t| t.elapsed() < EMPTY_LIFETIME));
             let mut moved = false;
             // Nobody watching means the game waits.
-            for g in rooms.values_mut().filter(|r| r.connected > 0).filter_map(|r| r.game.as_mut()) {
+            for room in rooms.values_mut().filter(|r| r.connected > 0) {
+                let Some(g) = &mut room.game else { continue };
+                // Bids turn over slower than the AI plays, and the total stays up longest.
+                if let Phase::Reveal(r) = &g.phase {
+                    let now = Instant::now();
+                    let Some(due) = room.next_bid else { room.next_bid = Some(now + pace * 2); continue };
+                    if now < due { continue }
+                    room.next_bid = if r.shown == r.bids.len() { None } else { Some(now + pace * if r.shown + 1 == r.bids.len() { 6 } else { 2 }) };
+                    g.reveal_step();
+                    moved = true;
+                    continue;
+                }
                 if matches!(g.phase, Phase::Action) && !g.players[g.turn].human { g.ai_step(); moved = true; }
             }
             if moved { let _ = ai.changed.send(()); }

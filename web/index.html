@@ -56,6 +56,7 @@ h1{font-size:18px;margin:0}h2{font-size:14px;margin:12px 0 4px;color:var(--dim)}
 .tile.open,.tile.target{cursor:pointer}
 .tile.open .edge{stroke:#fff;stroke-width:3;stroke-dasharray:7 4}.tile.open:hover .edge{stroke-dasharray:none}
 .tile.target .edge{stroke:#fff;stroke-width:4}.tile.target:hover .body{fill:#33415f}
+.tile .tab{fill:#0a0f1a;stroke:#fff;stroke-width:1.5}.tile .tab.takes{fill:#8fd6a8}.tile text.tab-words{font-size:12.5px;font-weight:700}.tile text.tab-words.takes{fill:#0a0f1a}
 .tile .flash{fill:#fff;opacity:0;pointer-events:none}.tile.took .flash{animation:took .65s ease-out}
 @keyframes took{from{opacity:.85}to{opacity:0}}
 .event-card{cursor:pointer}.card-face{fill:#1d1a17;stroke:#f2c75c;stroke-width:2}
@@ -67,7 +68,7 @@ h1{font-size:18px;margin:0}h2{font-size:14px;margin:12px 0 4px;color:var(--dim)}
 .strip{position:relative;margin:0 -14px;flex:none}.strip img{display:block;width:100%;height:72px;object-fit:cover;-webkit-mask:linear-gradient(#000 40%,transparent);mask:linear-gradient(#000 40%,transparent)}
 .strip h1{position:absolute;left:14px;bottom:8px;font-size:25px;line-height:1;text-shadow:0 1px 8px #000}
 .strip h1 span{display:block;font-size:13px;font-weight:500;color:#c6cfe0;margin-top:3px}
-.strip button{position:absolute;top:10px;right:10px;background:#0a0f1ad9;font-size:14px;padding:5px 12px}
+.corner{position:absolute;top:10px;right:10px;display:flex;gap:6px}.strip button{background:#0a0f1ad9;font-size:14px;padding:5px 12px}#sound{padding:5px 9px}#sound .icon{width:18px;height:18px;vertical-align:-4px}
 #status{display:flex;flex-direction:column;gap:10px}
 .turn{display:flex;align-items:center;gap:12px;border-radius:10px;padding:8px 12px;background:linear-gradient(90deg,color-mix(in srgb,var(--seat) 34%,var(--raised)),var(--raised) 75%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--seat) 55%,transparent)}
 .turn .flag{width:39px;height:26px;border-radius:3px}.turn div{flex:1;line-height:1.15}.turn small{display:block;color:#c6cfe0;font-size:13px}.turn b{font-size:20px}
@@ -92,8 +93,9 @@ body:not([data-side=news]) #sidenews{display:none}body[data-side=news] #buttons{
 #buttons button:hover:enabled{background:#243250;border-color:#6b7c9f}
 #buttons button .name{flex:1}#buttons button .flag{width:24px;height:16px}#buttons button .name .flag{margin-left:6px;vertical-align:-3px}
 #buttons button .act{width:20px;height:20px;flex:none;margin:0}
-#buttons button .cost{white-space:nowrap;font-weight:700}
-#buttons button:disabled{background:none;border-color:#1e293f}
+#buttons button .cost{white-space:nowrap;font-weight:700}#buttons button .cost.short{color:var(--hot)}
+#buttons button .note{color:var(--dim);font-size:13.5px;line-height:1.15;text-align:right}#buttons button .note.good{color:var(--gain);font-weight:700}
+#buttons button:disabled{background:none;border-color:#1e293f;opacity:1;color:#8390aa}#buttons button:disabled .icon{opacity:.55}
 #buttons button.primary{justify-content:center;background:var(--text);border-color:#fff;color:var(--ink);font-weight:700;font-size:16px;margin-top:8px;padding:10px;position:sticky;bottom:0;box-shadow:0 0 0 6px var(--panel),0 14px 0 6px var(--panel)}
 #buttons button.primary:hover:enabled{background:#fff}#buttons button.primary .name{flex:none}
 
@@ -105,6 +107,24 @@ body:not([data-side=news]) #sidenews{display:none}body[data-side=news] #buttons{
 #log .event{margin:12px 0;padding:9px 12px;border:1px solid var(--gold);border-radius:10px;background:#1d1a17}
 #log .event>small{display:block;font-size:13px;color:var(--gold)}#log .event>b{font-size:17px}#log .event>div{border:0;padding:0}
 #log .changes{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:5px;font-weight:700}#log .changes .flag{margin-right:4px}
+
+/* ---- the cyber attack, one bid at a time */
+#reveal{position:fixed;inset:0;z-index:2;display:flex;padding:16px;box-sizing:border-box;background:#060a12c9;overflow:auto}
+.reveal-card{margin:auto;width:100%;max-width:560px;box-sizing:border-box;padding:22px 24px;border-radius:16px;text-align:center;background:linear-gradient(color-mix(in srgb,var(--seat) 20%,var(--panel)),var(--panel) 55%);border:1px solid color-mix(in srgb,var(--seat) 55%,var(--line))}
+.reveal-card h2{margin:0 0 16px;font-size:26px;line-height:1.15;color:var(--text)}.reveal-card h2 .flag{width:36px;height:24px;margin-right:12px;vertical-align:-3px}
+.bids{display:flex;justify-content:center;gap:12px}
+.bid{flex:1;max-width:150px;padding:14px 6px 8px;border-radius:12px;background:color-mix(in srgb,var(--seat) 22%,var(--ink));border:2px solid var(--seat)}
+.bid .flag{width:42px;height:28px}.bid small{display:block;color:#c6cfe0;font-size:14px;margin-top:4px}.bid b{display:block;font-size:64px;line-height:1.1}
+.bid.down{background:repeating-linear-gradient(45deg,var(--ink) 0 8px,var(--panel) 8px 16px);border-color:var(--edge)}.bid.down b{color:#7b86a0}
+.bid.fresh{animation:turnover .45s ease-out}@keyframes turnover{from{transform:perspective(600px) rotateY(90deg)}60%{transform:perspective(600px) rotateY(-12deg) scale(1.05)}to{transform:none}}
+.sum{margin:14px 0 8px;font-size:17px;color:#c6cfe0}.sum b{font-size:32px;color:#fff;margin-right:4px}
+.meter{display:flex;gap:4px}.meter i{flex:1;height:26px;line-height:26px;border-radius:5px;font-style:normal;font-weight:700;color:#fff;background:linear-gradient(90deg,#b5502a var(--full),#263149 var(--full))}
+.detail{margin:14px 0 0;font-size:19px;font-weight:700}.stopped .detail{color:var(--gain)}.failed .detail{color:var(--hot)}
+/* ---- the guided first turn: a ring round what it is about, and a note beside it. The game under it can still be pressed. */
+#spot{position:fixed;z-index:2;border-radius:12px;box-shadow:0 0 0 2px var(--gold),0 0 0 200vmax #060a1294;pointer-events:none}
+#coach{position:fixed;z-index:3;width:min(330px,calc(100vw - 24px));box-sizing:border-box;padding:14px 16px 12px;border-radius:12px;background:var(--text);color:var(--ink);box-shadow:0 8px 30px #000a}
+#coach b{font-size:19px}#coach p{margin:4px 0 12px;line-height:1.35}.coach-row{display:flex;align-items:center;gap:6px}.coach-row small{flex:1;font-size:14px;color:#55607a}
+#coach button{min-height:38px;padding:6px 16px;background:none;border:0;color:var(--ink);text-decoration:underline;text-underline-offset:3px}#coach button.on{background:var(--ink);color:var(--text);text-decoration:none}
 
 /* ---- start screen */
 #splash{position:fixed;inset:0;background:radial-gradient(90% 60% at 50% 12%,#1a2b4d,var(--ink) 75%);overflow:auto;display:flex;padding:20px 16px;box-sizing:border-box;z-index:2}
@@ -139,7 +159,7 @@ body{flex-direction:column}#scene{flex:none}#map{flex:none;aspect-ratio:1240/765
 /* Small screens: your status stays on top, the sections are tabs at the bottom. Keep the query in step with app.js. */
 @media(max-width:700px),(max-height:500px){
 body{flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}#side,#scene{display:contents}
-.strip{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));margin:0;z-index:1}.strip img,.strip h1{display:none}.strip button{position:static;min-height:46px;padding:5px 14px}
+.strip{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));margin:0;z-index:1}.strip img,.strip h1{display:none}.corner{position:static}#sound{display:none}.strip button{min-height:46px;padding:5px 14px}
 #status{order:2;flex:none;gap:7px;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
 .turn{padding:4px 12px;min-height:38px;margin-right:84px}.turn .flag{width:33px;height:22px}.turn b{font-size:18px}
 .res{gap:6px}.res div{padding:3px 2px}.res b{font-size:18px}.res .icon{width:16px;height:16px;margin-left:4px}.res small{display:inline;margin-left:6px;vertical-align:middle}
@@ -171,6 +191,7 @@ body[data-tab=news] #news{display:block}body[data-side=news] #buttons{display:fl
 #tabs button{display:flex;align-items:center;justify-content:center;gap:7px;padding:6px 4px;font-size:14px}#tabs button .icon{display:inline;margin:0;width:18px;height:18px}#tabs button.new::after{position:static}
 }
 @media(max-height:500px) and (min-width:640px){
+.reveal-card{padding:12px 20px}.reveal-card h2{margin-bottom:8px}.bid{padding:6px}.bid .flag{display:none}.bid small{margin:0}.bid b{font-size:44px}.sum{margin:6px 0 4px}.detail{margin-top:8px}
 #splash .card{max-width:860px;display:grid;grid-template-columns:2fr 3fr;gap:0 28px;align-items:center}.title{grid-row:1/3}#splash .banner{width:100%;height:150px;margin:0}#menu{margin:0}#invite{margin-top:10px}#splash details{grid-column:1/-1}
 .seats{grid-template-columns:repeat(4,1fr)}#menu .seats button{padding:10px 4px 6px;gap:4px;font-size:15px}.seats .flag{width:42px;height:28px}#menu p{margin:8px 0}#menu>button{margin-top:8px;padding:8px}
 }
@@ -197,12 +218,17 @@ body[data-tab=news] #news{display:block}body[data-side=news] #buttons{display:fl
 <symbol id="t-map" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6.500V20l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20"/></g></symbol>
 <symbol id="t-track" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h4.500v-5H12v-5h4.500V5H21"/></g></symbol>
 <symbol id="t-news" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7.500 9h6M7.500 12.500h6"/></g></symbol>
+<symbol id="i-trade" viewBox="0 0 24 24"><g fill="none" stroke="#dfe6f3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></g></symbol>
+<symbol id="t-sound" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></g></symbol>
+<symbol id="t-mute" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/></g></symbol>
 <symbol id="i-compute" viewBox="0 0 24 24"><path d="M8 1v4M12 1v4M16 1v4M8 19v4M12 19v4M16 19v4M1 8h4M1 12h4M1 16h4M19 8h4M19 12h4M19 16h4" stroke="#0e5c6b" stroke-width="2"/><rect x="4" y="4" width="16" height="16" rx="2" fill="#57d6ea" stroke="#0e5c6b" stroke-width="2"/><rect x="8.5" y="8.5" width="7" height="7" fill="#0e5c6b"/></symbol>
 </svg>
 <div id="scene"><div id="track"></div><div id="map"></div>
 <div id="news"><section><h2>What's happening</h2><div id="log" aria-live="polite"></div></section></div></div>
-<div id="side"><div class="strip"><img src="banner.svg" alt=""><h1>Recursive <span>The Takeover</span></h1><button id="options">Options</button></div><div id="status">Connecting…</div><nav id="sidetabs" hidden><button data-side="actions" class="on">Actions</button><button data-side="news">News</button></nav><div id="buttons"></div><div id="sidenews"></div></div>
+<div id="side"><div class="strip"><img src="banner.svg" alt=""><h1>Recursive <span>The Takeover</span></h1><div class="corner"><button id="sound"><svg class="icon" aria-hidden="true"><use href="#t-sound"/></svg></button><button id="options">Options</button></div></div><div id="status">Connecting…</div><nav id="sidetabs" hidden><button data-side="actions" class="on">Actions</button><button data-side="news">News</button></nav><div id="buttons"></div><div id="sidenews"></div></div>
 <nav id="tabs" hidden><button data-tab="actions"><svg class="icon" aria-hidden="true"><use href="#t-actions"/></svg>Actions</button><button data-tab="map"><svg class="icon" aria-hidden="true"><use href="#t-map"/></svg>Map</button><button data-tab="track"><svg class="icon" aria-hidden="true"><use href="#t-track"/></svg>Track</button><button data-tab="news"><svg class="icon" aria-hidden="true"><use href="#t-news"/></svg>News</button></nav>
+<div id="reveal" role="status" hidden></div>
+<div id="spot" hidden></div><div id="coach" role="dialog" aria-label="Guide" hidden></div>
 <div id="splash"><div class="card">
 <header class="title"><img class="banner" src="banner.svg" alt="A globe with a spiral of light climbing out of it, linked to four coloured points"><h1>Recursive</h1><p class="sub">The Takeover</p><p class="tag">Four countries race to a self-improving AI.</p></header>
 <div id="menu">Connecting…</div>
@@ -232,6 +258,7 @@ body[data-tab=news] #news{display:block}body[data-side=news] #buttons{display:fl
 <tr><th>Cost of each</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr>
 <tr><th>Bonus money</th><td>0</td><td>0</td><td>+1</td><td>+2</td><td>+3</td></tr></table>
 <p>A country 3 or more steps behind the leader gets a free step each round.</p>
+<p><b>Trade</b> (3 talent): get 1 chip.</p>
 <h3>Rivals</h3>
 <ul>
 <li><b>Spy</b> (2 money): take up to 2 chips or up to 2 talent from a rival.</li>
@@ -249,7 +276,7 @@ body[data-tab=news] #news{display:block}body[data-side=news] #buttons{display:fl
 <p>An event card shows on the map, with what it changed. Tap it to put it away.</p>
 <p>A random event happens. In peacetime tension also falls by 1.</p>
 <h3>Cyber attack</h3>
-<p>When someone reaches step 10, each rival secretly bids 0 to 12. Each point costs 2 money, 1 chip and 1 talent. Every 4 points in the total knock the leader back 1 step and end their turn. A total under 4 means the leader wins.</p>
+<p>When someone reaches step 10, each rival secretly bids 0 to 12. Each point costs 2 money, 1 chip and 1 talent. The bids are then turned over one at a time, lowest first. Every 4 points in the total knock the leader back 1 step and end their turn. A total under 4 means the leader wins.</p>
 <p>A country with no regions is out.</p>
 </div></details>
 </div></div>
