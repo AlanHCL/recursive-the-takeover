@@ -60,3 +60,4 @@ These are placeholders, not decisions:
 - No round limit (AI-only games take a median of 19 rounds, the longest 139).
 - AI players in a war attack when they cannot flip a region.
 - Anyone seated in a game can reset it.
+- Anyone seated can kick a player who has been gone for 60 seconds, or who has kept the game waiting that long without touching it. The AI takes the seat, and the player can claim it back. `AWAY_S` changes the 60.
