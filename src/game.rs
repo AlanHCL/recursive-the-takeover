@@ -12,8 +12,6 @@ const PER_STEP: i32 = 4;
 /// Money each bid point costs, on top of 1 compute and 1 talent.
 const BID_MONEY: i32 = 2;
 const PUSH: i32 = 1;
-/// AI players expand until they hold this many regions, then research.
-const GROW: usize = 4;
 const NEUTRAL: i32 = 1;
 const COOLING: i32 = 1;
 
@@ -77,10 +75,11 @@ pub struct Game {
     pub regions: Vec<Region>,
     pub players: Vec<Player>,
     pub round: u32,
+    /// Who goes first in every round.
+    opener: usize,
     pub turn: usize,
     pub actions: u32,
     researched: u32,
-    attacked: bool,
     pub tension: i32,
     pub war: bool,
     /// Whether an attack has taken a region this round: a war goes on while they do.
@@ -109,26 +108,27 @@ const TRADE: i32 = 3;
 const CHIP_COMPUTE: i32 = 2;
 /// Money for a building, and how many buildings of any kind a region can hold.
 const BUILD_COST: i32 = 5;
+/// Money for an attack, besides 1 talent. At 2, simply conquering everyone beat racing.
+const ATTACK_COST: i32 = 5;
 const BUILD_MAX: i32 = 1;
-/// An AI stops building for a resource once it produces this much a turn.
-const ENOUGH: i32 = 6;
-/// Below this money income an AI takes any free market region beside it first.
-const WANTS_INCOME: i32 = 5;
-/// With this much money or less in the bank, and no Market, an AI ends its turn to save.
-const POOR: i32 = 2;
-/// An AI at war goes all out against a rival holding this many regions or fewer.
-const WEAK: usize = 3;
 
 impl Game {
+    /// A random country goes first: whoever does has a clear advantage.
     pub fn new(humans: [bool; N], seed: u64) -> Game {
+        let opener = StdRng::seed_from_u64(seed ^ 0x6f70_656e).random_range(0..N);
+        Game::opened_by(humans, seed, opener)
+    }
+
+    pub(crate) fn opened_by(humans: [bool; N], seed: u64, opener: usize) -> Game {
         let regions = REGIONS.iter().map(|&(id, name, x, y, kind)| Region { id, name, x, y, kind, owner: None, dep: [0; N], stability: 3, universities: 0, fabs: 0, markets: 0, fortified: 0 }).collect();
         let players = SEATS.iter().enumerate().map(|(i, &(country, home, color))| Player {
             country, home, color, human: humans[i], progress: 0, money: 1, compute: 1, talent: 1, out: false,
         }).collect();
-        let mut g = Game { regions, players, round: 1, turn: 0, actions: 3, researched: 0, attacked: false, tension: 0, war: false, taken: false, phase: Phase::Action, log: vec![], card: None, productivity: 0, triggered: 0, rng: StdRng::seed_from_u64(seed) };
+        let mut g = Game { regions, players, round: 1, opener, turn: opener, actions: 3, researched: 0, tension: 0, war: false, taken: false, phase: Phase::Action, log: vec![], card: None, productivity: 0, triggered: 0, rng: StdRng::seed_from_u64(seed) };
         for i in 0..N { let r = g.idx(g.players[i].home); g.regions[r].owner = Some(i); }
         g.refresh();
         g.say("Round 1.");
+        g.say(format!("{} goes first.", g.name(opener)));
         g.start_turn();
         g
     }
@@ -138,7 +138,6 @@ impl Game {
     fn region(&self, id: &str) -> &Region { &self.regions[self.idx(id)] }
     pub fn owned(&self, i: usize) -> usize { self.regions.iter().filter(|r| r.owner == Some(i)).count() }
     fn name(&self, i: usize) -> &'static str { self.players[i].label() }
-    fn d6(&mut self) -> u32 { self.rng.random_range(1..=6) }
     fn d12(&mut self) -> u32 { self.rng.random_range(1..=12) }
 
     fn refresh(&mut self) {
@@ -163,7 +162,7 @@ impl Game {
             Action::StealChips | Action::StealTalent => (2, 0, 0),
             Action::Sabotage => (3, 0, 1),
             Action::Push => (1, 0, 0),
-            Action::Attack => (2, 0, 1),
+            Action::Attack => (ATTACK_COST, 0, 1),
         }
     }
 
@@ -322,7 +321,7 @@ impl Game {
                 self.say(format!("{who} sabotages {}: step {}.", self.name(j), self.players[j].progress));
             }
             (Action::Push, _) => { self.tension += PUSH; self.say(format!("{who} raises global tension.")); }
-            (Action::Attack, Target::Region(id)) => { let r = self.idx(&id); self.take(r, me); self.taken = true; self.attacked = true; }
+            (Action::Attack, Target::Region(id)) => { let r = self.idx(&id); self.take(r, me); self.taken = true; }
             _ => {}
         }
         self.tension = self.tension.min(10);
@@ -336,7 +335,6 @@ impl Game {
         let me = self.turn;
         self.actions = 3;
         self.researched = 0;
-        self.attacked = false;
         let (m, c, t) = self.income(me);
         let p = &mut self.players[me];
         p.money += m; p.compute += c; p.talent += t;
@@ -370,11 +368,10 @@ impl Game {
         let mut alive = (0..N).filter(|&i| !self.players[i].out);
         if let (Some(last), None) = (alive.next(), alive.next()) { return self.finish(last, "nobody else is left"); }
         loop {
-            self.turn += 1;
-            if self.turn == N {
+            self.turn = (self.turn + 1) % N;
+            if self.turn == self.opener {
                 self.end_round();
                 if matches!(self.phase, Phase::Over(_)) { return; }
-                self.turn = 0;
             }
             if !self.players[self.turn].out { break; }
         }
@@ -564,119 +561,57 @@ impl Game {
         steps
     }
 
-    /// An AI builds as near home as there is room, and only what it produces fewer than 6 of. False if it does not build.
-    fn build(&mut self, what: Action) -> bool {
-        let (money, chips, talent) = self.income(self.turn);
-        if match what { Action::Market => money, Action::Fab => chips, _ => talent } >= ENOUGH { return false; }
-        let sites = self.targets(what);
-        if sites.is_empty() { return false; }
-        let steps = self.steps_from_home(self.turn);
-        let t = self.pick(sites, |g, t| match t { Target::Region(id) => -steps[g.idx(id)], _ => 0 });
-        self.act(what, t)
+    /// The resource a seat earns least of a turn. Ties go to money, then chips.
+    fn scarcest(&self, i: usize) -> &'static str {
+        let (m, c, t) = self.income(i);
+        if m <= c && m <= t { "money" } else if c <= t { "chips" } else { "talent" }
     }
 
-    /// One action by the AI player rule book.
+    /// One action by the AI player rule book: the first of its six rules that applies.
     pub fn ai_step(&mut self) {
         if matches!(self.phase, Phase::Reveal(_)) { return self.reveal_step(); }
         if !matches!(self.phase, Phase::Action) { return; }
         let me = self.turn;
+        let scarce = self.scarcest(me);
+        // How welcome a region is: one that gives the scarcest resource, then one with a building, then one with chips.
+        let worth = |g: &Game, t: &Target| match t {
+            Target::Region(id) => {
+                let r = g.region(id);
+                let gives = match r.kind { "market" => "money", "talent" => "talent", _ => "chips" };
+                i32::from(gives == scarce) * 4 + i32::from(r.universities + r.fabs + r.markets > 0) * 2 + i32::from(r.kind == "chips")
+            }
+            _ => 0,
+        };
+        // 1. Defend: a rival's next invest would take its home.
         let home = self.region(self.players[me].home);
         let home_t = Target::Region(home.id.into());
-        if home.owner == Some(me) && (0..N).any(|j| j != me && home.dep[j] + 2 > home.stability) && self.targets(Action::Fortify).contains(&home_t) {
-            self.act(Action::Fortify, home_t);
-            return;
-        }
+        if home.owner == Some(me) && (0..N).any(|j| j != me && home.dep[j] + 2 > home.stability) && self.act(Action::Fortify, home_t) { return; }
+        // 2. Stop the leader: a rival is one step from the end.
         let hot: Vec<Target> = self.targets(Action::Sabotage).into_iter().filter(|t| matches!(t, Target::Seat(j) if self.players[*j].progress >= TOP - 1)).collect();
         if !hot.is_empty() { let t = self.pick(hot, |_, _| 0); self.act(Action::Sabotage, t); return; }
-        // A Market at home comes first.
-        let home_t = Target::Region(self.players[me].home.into());
-        if self.region(self.players[me].home).markets == 0 && self.targets(Action::Market).contains(&home_t) { self.act(Action::Market, home_t); return; }
-        let inv = self.targets(Action::Invest);
-        // Short of money, it takes a free market region beside it.
-        let money = self.income(me).0;
-        if money < WANTS_INCOME {
-            let paying: Vec<Target> = inv.iter().filter(|t| matches!(t, Target::Region(id) if { let r = self.region(id); r.owner.is_none() && r.kind == "market" && r.dep[me] + 2 > r.stability })).cloned().collect();
-            if !paying.is_empty() { let t = self.pick(paying, |_, _| 0); self.act(Action::Invest, t); return; }
-        }
-        // Poor and with no Market anywhere, it ends its turn and keeps what it has.
-        let has_market = self.regions.iter().any(|r| r.owner == Some(me) && r.markets > 0);
-        let room = self.regions.iter().any(|r| r.owner == Some(me) && r.markets + r.fabs + r.universities < BUILD_MAX);
-        if self.players[me].money <= POOR && !has_market && room {
-            self.say(format!("{} saves up for a Market.", self.name(me)));
-            self.end_turn();
+        // 3. Build for the scarcest resource, as near home as there is room.
+        let build = match scarce { "money" => Action::Market, "chips" => Action::Fab, _ => Action::University };
+        let sites = self.targets(build);
+        if !sites.is_empty() {
+            let steps = self.steps_from_home(me);
+            let t = self.pick(sites, |g, t| match t { Target::Region(id) => -steps[g.idx(id)], _ => 0 });
+            self.act(build, t);
             return;
         }
-        if self.owned(me) < GROW && !inv.is_empty() {
-            let t = self.pick(inv, |g, t| match t { Target::Region(id) => { let r = g.region(id); (r.dep[me] - r.stability) * 10 + i32::from(r.kind == "talent") } _ => 0 });
-            self.act(Action::Invest, t);
+        // 4. Take a region that one invest will take.
+        let easy: Vec<Target> = self.targets(Action::Invest).into_iter().filter(|t| matches!(t, Target::Region(id) if { let r = self.region(id); r.dep[me] + 2 > r.stability })).collect();
+        if !easy.is_empty() { let t = self.pick(easy, worth); self.act(Action::Invest, t); return; }
+        // 5. Research.
+        if self.act(Action::Research, Target::None) { return; }
+        // 6. Attack, in a war: whoever is furthest up the track. A neutral region comes last.
+        let prey = self.targets(Action::Attack);
+        if !prey.is_empty() {
+            let t = self.pick(prey, |g, t| match t { Target::Region(id) => g.region(id).owner.map_or(0, |j| 1 + g.players[j].progress) * 10 + worth(g, t), _ => 0 });
+            self.act(Action::Attack, t);
             return;
         }
-        // Save up: a settled country with room for a Market and none yet does not gamble its money on the die.
-        let saving = self.owned(me) >= GROW
-            && !self.regions.iter().any(|r| r.owner == Some(me) && r.markets > 0)
-            && self.regions.iter().any(|r| r.owner == Some(me) && r.markets + r.fabs + r.universities < BUILD_MAX);
-        let value = |g: &Game, t: &Target| match t { Target::Region(id) => { let r = g.region(id); (if r.kind == "chips" { 2 } else { 1 }) + i32::from(r.owner.is_some()) } _ => 0 };
-        let flip: Vec<Target> = inv.iter().filter(|t| matches!(t, Target::Region(id) if { let r = self.region(id); r.dep[me] + 2 > r.stability })).cloned().collect();
-        if !flip.is_empty() {
-            let t = self.pick(flip, value);
-            self.act(Action::Invest, t);
-            return;
-        }
-        // Build up before racing: one Market, then one Fab, then one University.
-        for build in [Action::Market, Action::Fab, Action::University] {
-            let has = self.regions.iter().any(|r| r.owner == Some(me) && match build { Action::Market => r.markets, Action::Fab => r.fabs, _ => r.universities } > 0);
-            if !has && self.build(build) { return; }
-        }
-        // A weak rival in reach is finished off first: as many attacks as it can pay for, weakest first.
-        if self.war {
-            let weak: Vec<Target> = self.targets(Action::Attack).into_iter().filter(|t| matches!(t, Target::Region(id) if self.region(id).owner.is_some_and(|j| self.owned(j) <= WEAK))).collect();
-            if !weak.is_empty() {
-                let t = self.pick(weak, |g, t| match t { Target::Region(id) => value(g, t) - 10 * g.region(id).owner.map_or(0, |j| g.owned(j) as i32), _ => 0 });
-                self.act(Action::Attack, t);
-                return;
-            }
-        }
-        // Otherwise one attack a turn, and only with talent to spare, or it never gets round to research and wars never end.
-        if self.war && !self.attacked && self.players[me].talent > research_price(self.players[me].progress) {
-            let att = self.targets(Action::Attack);
-            if !att.is_empty() { let t = self.pick(att, value); self.act(Action::Attack, t); return; }
-        }
-        if !self.targets(Action::Research).is_empty() { self.act(Action::Research, Target::None); return; }
-        // Money first: Markets until it earns enough, then whichever of talent and chips it is shorter of.
-        let (money, chips, talent) = self.income(me);
-        let build = if money < ENOUGH { Action::Market } else if talent < chips { Action::University } else { Action::Fab };
-        if self.build(build) { return; }
-        // Chips are what holds its next step back, and it has talent beyond that step's price: it trades some in,
-        // but only with its last action.
-        let (p, price) = (&self.players[me], research_price(self.players[me].progress));
-        if self.actions == 1 && p.compute < price && p.talent >= price + TRADE { self.act(Action::Trade, Target::None); return; }
-        // Saving, it does not roll: every result of the die costs money.
-        if saving { return self.pass("saves up for a Market"); }
-        let (a, list) = match self.d6() {
-            1..=4 => (Action::Invest, inv),
-            // Spy on the most advanced rival, taking whichever it has more of.
-            5 => {
-                let rich = |j: usize| (self.players[j].progress, self.players[j].compute.max(self.players[j].talent));
-                let mark = self.targets(Action::StealChips).into_iter().chain(self.targets(Action::StealTalent))
-                    .filter_map(|t| match t { Target::Seat(j) => Some(j), _ => None }).max_by_key(|&j| rich(j));
-                let a = match mark { Some(j) if self.players[j].talent > self.players[j].compute => Action::StealTalent, _ => Action::StealChips };
-                (a, mark.map(Target::Seat).into_iter().collect())
-            }
-            _ => (Action::Push, self.targets(Action::Push)),
-        };
-        if list.is_empty() { return self.pass("cannot afford that and passes"); }
-        let t = self.pick(list, |g, t| match (a, t) {
-            (Action::Invest, Target::Region(id)) => { let r = g.region(id); r.dep[me] - r.stability }
-            _ => 0,
-        });
-        self.act(a, t);
-    }
-
-    /// An AI's action goes unused.
-    fn pass(&mut self, why: &str) {
-        self.say(format!("{} {why}.", self.name(self.turn)));
-        self.actions -= 1;
-        if self.actions == 0 { self.end_turn(); }
+        self.say(format!("{} saves the rest for later.", self.name(me)));
+        self.end_turn();
     }
 
     /// Highest score wins; ties are rolled off.
@@ -691,6 +626,9 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// America first, so that the tests know whose turn it is.
+    fn game(humans: [bool; N], seed: u64) -> Game { Game::opened_by(humans, seed, 0) }
 
     #[test]
     fn ai_games_always_finish() {
@@ -730,7 +668,7 @@ mod tests {
     #[test]
     fn every_four_points_bid_knock_a_step_off_the_leader() {
         for (bids, steps) in [([3, 0, 0], 0), ([2, 2, 0], 1), ([2, 3, 2], 1), ([4, 4, 4], 3)] {
-            let mut g = Game::new([true; N], 1);
+            let mut g = game([true; N], 1);
             g.players[0].progress = 9;
             g.players[0].compute = research_price(9);
             g.players[0].talent = research_price(9);
@@ -760,7 +698,7 @@ mod tests {
     #[test]
     fn the_event_card_lists_what_changed() {
         for seed in 0..40 {
-            let mut g = Game::new([true; N], seed);
+            let mut g = game([true; N], seed);
             assert!(g.card.is_none());
             for _ in 0..N { g.end_turn(); }
             let card = g.card.as_ref().expect("drawn at the end of the round");
@@ -778,7 +716,7 @@ mod tests {
     #[test]
     fn catching_up_is_listed_apart_from_the_event() {
         for seed in 0..40 {
-            let mut g = Game::new([true; N], seed);
+            let mut g = game([true; N], seed);
             g.players[0].progress = 3;
             for _ in 0..N { g.end_turn(); }
             let card = g.card.as_ref().unwrap();
@@ -789,7 +727,7 @@ mod tests {
 
     #[test]
     fn a_productivity_increase_makes_built_markets_pay_more_for_good() {
-        let mut g = Game::new([true; N], 1);
+        let mut g = game([true; N], 1);
         let (r, home) = (g.idx("use"), g.idx("usw"));
         g.regions[r].owner = Some(0);
         g.regions[home].markets = 1;
@@ -801,77 +739,16 @@ mod tests {
 
     #[test]
     fn war_does_not_halve_the_track_bonus() {
-        let mut g = Game::new([true; N], 1);
+        let mut g = game([true; N], 1);
         g.players[0].progress = 9;
         g.war = true;
         assert_eq!(g.income(0).0, money_bonus(9), "the home's 1 money halves to nothing, the bonus stays");
     }
 
     #[test]
-    fn an_ai_builds_at_home_and_then_outwards() {
-        let mut g = Game::new([false; N], 1);
-        g.players[0].money = 100;
-        for id in ["use", "uk"] { let r = g.idx(id); g.regions[r].owner = Some(0); }
-        for id in ["usw", "use", "uk"] {
-            g.actions = 3;
-            assert!(g.build(Action::Fab));
-            assert_eq!(g.region(id).fabs, 1, "{id} is next");
-        }
-    }
-
-    #[test]
-    fn an_ai_at_war_finishes_off_a_weak_rival_in_one_turn() {
-        let mut g = Game::new([false; N], 1);
-        for id in ["use", "can", "mex"] { let r = g.idx(id); g.regions[r].owner = Some(0); }
-        for id in ["uk", "and"] { let r = g.idx(id); g.regions[r].owner = Some(1); }
-        let r = g.idx("weu"); g.regions[r].owner = None;
-        g.war = true;
-        let home = g.idx("usw");
-        g.regions[home].markets = 1;
-        (g.players[0].money, g.players[0].compute, g.players[0].talent) = (4, 0, 2);
-        g.ai_step();
-        g.ai_step();
-        assert!(g.players[1].out, "both its regions taken");
-    }
-
-    #[test]
-    fn an_ai_builds_a_market_at_home_first() {
-        let mut g = Game::new([false; N], 1);
-        g.players[0].money = BUILD_COST;
-        g.ai_step();
-        assert_eq!(g.region(g.players[0].home).markets, 1);
-    }
-
-    #[test]
-    fn a_poor_ai_takes_a_free_market_region_or_else_saves() {
-        let mut g = Game::new([false; N], 1);
-        g.ai_step();
-        assert!(["use", "mex"].iter().any(|id| g.region(id).owner == Some(0)), "America has markets beside it");
-        g.turn = 1;
-        g.actions = 3;
-        let next_door = g.idx("naf");
-        g.regions[next_door].owner = Some(0);
-        g.players[1].money = 2;
-        g.ai_step();
-        assert_eq!((g.turn, g.players[1].money), (2, 2), "with no free market beside it, Europe ends its turn");
-    }
-
-    #[test]
-    fn an_ai_with_no_market_saves_its_money_instead_of_rolling() {
-        let mut g = Game::new([false; N], 1);
-        for id in ["use", "can", "bra"] { let r = g.idx(id); g.regions[r].owner = Some(0); }
-        let home = g.idx("usw");
-        g.regions[home].fabs = 1;
-        (g.players[0].money, g.players[0].compute, g.players[0].talent) = (3, 0, 0);
-        for _ in 0..3 { g.ai_step(); }
-        assert_eq!(g.players[0].money, 3, "nothing spent");
-        assert_eq!(g.turn, 1, "the three actions are used up");
-    }
-
-    #[test]
     fn tension_pushed_to_ten_starts_a_war() {
         for seed in 0..40 {
-            let mut g = Game::new([true; N], seed);
+            let mut g = game([true; N], seed);
             g.tension = 10;
             for _ in 0..N { g.end_turn(); }
             assert!(g.war, "seed {seed}");
@@ -880,10 +757,10 @@ mod tests {
 
     #[test]
     fn a_war_goes_on_until_a_round_with_nothing_taken() {
-        let mut g = Game::new([true; N], 1);
+        let mut g = game([true; N], 1);
         g.tension = 10;
         for _ in 0..N { g.end_turn(); }
-        g.players[0].money = 2;
+        g.players[0].money = ATTACK_COST;
         g.players[0].talent = 1;
         assert!(g.act(Action::Attack, Target::Region("use".into())));
         for _ in 0..N { g.end_turn(); }
@@ -895,7 +772,7 @@ mod tests {
 
     #[test]
     fn a_spy_steals_the_chosen_resource() {
-        let mut g = Game::new([true; N], 1);
+        let mut g = game([true; N], 1);
         g.players[0].money = 4;
         g.players[1].compute = 3;
         g.players[1].talent = 1;
@@ -910,7 +787,7 @@ mod tests {
     #[test]
     fn a_region_holds_one_building_which_adds_income() {
         for (build, gain) in [(Action::Market, (1, 0, 0)), (Action::Fab, (0, 1, 0)), (Action::University, (0, 0, 1))] {
-            let mut g = Game::new([true; N], 1);
+            let mut g = game([true; N], 1);
             g.players[0].money = 10;
             let (m, c, t) = g.income(0);
             let home = || Target::Region("usw".into());
@@ -924,7 +801,7 @@ mod tests {
 
     #[test]
     fn loyalty_can_be_raised_and_the_track_pays_money() {
-        let mut g = Game::new([true; N], 1);
+        let mut g = game([true; N], 1);
         let r = g.idx("usw");
         g.players[0].money = 9;
         let before = g.regions[r].stability;
@@ -940,7 +817,7 @@ mod tests {
 
     #[test]
     fn illegal_moves_are_refused() {
-        let mut g = Game::new([true; N], 1);
+        let mut g = game([true; N], 1);
         assert!(!g.act(Action::Invest, Target::Region("aus".into())));
         assert!(!g.act(Action::Attack, Target::Region("use".into())));
         assert!(!g.bid(1, 0));
@@ -948,7 +825,7 @@ mod tests {
 
     #[test]
     fn spare_talent_buys_a_chip() {
-        let mut g = Game::new([true; N], 1);
+        let mut g = game([true; N], 1);
         g.players[0].talent = 4;
         let chips = g.players[0].compute;
         assert!(g.act(Action::Trade, Target::None));
@@ -960,7 +837,7 @@ mod tests {
     #[test]
     fn what_an_invest_is_said_to_do_is_what_it_does() {
         for loyalty in 0..4 {
-            let mut g = Game::new([true; N], 1);
+            let mut g = game([true; N], 1);
             let r = g.idx("use");
             g.regions[r].owner = Some(1);
             g.regions[r].fortified = loyalty;
@@ -988,11 +865,91 @@ mod tests {
 
     #[test]
     fn an_action_is_blocked_exactly_when_it_has_no_targets() {
-        let mut g = Game::new([false; N], 3);
+        let mut g = game([false; N], 3);
         for _ in 0..400 {
             if !matches!(g.phase, Phase::Action) { g.ai_step(); continue; }
             for a in ACTIONS { assert_eq!(g.blocked(a).is_some(), g.targets(a).is_empty(), "{a:?}"); for t in g.targets(a) { assert!(!g.effect(a, &t).is_empty()); } }
             g.ai_step();
         }
+    }
+
+    /// America with its home and these regions, and nothing in hand but what is given.
+    fn america(regions: &[&str], money: i32, compute: i32, talent: i32) -> Game {
+        let mut g = game([false; N], 1);
+        for id in regions { let r = g.idx(id); g.regions[r].owner = Some(0); }
+        (g.players[0].money, g.players[0].compute, g.players[0].talent) = (money, compute, talent);
+        g.refresh();
+        g
+    }
+
+    #[test]
+    fn an_ai_defends_its_home_before_anything_else() {
+        let mut g = america(&[], 5, 5, 5);
+        let r = g.idx("usw");
+        g.regions[r].dep[1] = 4;
+        g.players[1].progress = 9;
+        g.ai_step();
+        assert_eq!(g.regions[r].stability, 6);
+    }
+
+    #[test]
+    fn an_ai_sabotages_a_rival_at_step_nine() {
+        let mut g = america(&[], 5, 5, 5);
+        g.players[2].progress = 9;
+        g.ai_step();
+        assert_eq!(g.players[2].progress, 8);
+    }
+
+    #[test]
+    fn an_ai_builds_what_it_is_short_of_near_home() {
+        // One of each from home, and talent from Canada and Mexico: money is scarcest, then chips.
+        let mut g = america(&["can", "mex"], 10, 0, 0);
+        g.ai_step();
+        assert_eq!(g.region("usw").markets, 1, "at home first");
+        g.ai_step();
+        assert_eq!(g.region("can").fabs + g.region("mex").fabs, 1, "then next door, now for chips");
+    }
+
+    #[test]
+    fn an_ai_takes_a_region_that_gives_what_it_is_short_of() {
+        let mut g = america(&["can", "mex"], 1, 1, 0);
+        g.ai_step();
+        assert_eq!(g.region("use").owner, Some(0), "the market region, not the chips of Japan");
+    }
+
+    #[test]
+    fn an_ai_at_war_attacks_whoever_is_furthest_ahead() {
+        for war in [false, true] {
+            let mut g = america(&["use", "can", "mex", "jpn"], ATTACK_COST, 0, 1);
+            for (id, owner) in [("uk", 1), ("and", 3), ("kor", 2), ("twn", 2)] { let r = g.idx(id); g.regions[r].owner = Some(owner); }
+            // No room to build, so its money is free for the attack.
+            for r in g.regions.iter_mut().filter(|r| r.owner == Some(0)) { r.markets = 1; }
+            g.players[3].progress = 4;
+            g.war = war;
+            g.ai_step();
+            assert_eq!(g.region("and").owner, Some(if war { 0 } else { 3 }));
+            assert_eq!((g.players[0].money, g.players[0].talent), if war { (0, 0) } else { (ATTACK_COST, 1) });
+        }
+    }
+
+    #[test]
+    fn an_ai_with_nothing_to_do_keeps_what_it_has() {
+        let mut g = america(&[], 4, 0, 7);
+        g.ai_step();
+        assert_eq!((g.turn, g.players[0].money, g.players[0].talent), (1, 4, 7));
+    }
+
+    #[test]
+    fn any_country_may_open_and_a_round_ends_when_it_comes_back_to_them() {
+        let opened: std::collections::BTreeSet<usize> = (0..60).map(|seed| Game::new([true; N], seed).turn).collect();
+        assert_eq!(opened.len(), N);
+        let mut g = Game::opened_by([true; N], 1, 2);
+        for next in [3, 0, 1] { g.end_turn(); assert_eq!((g.turn, g.round), (next, 1)); }
+        g.end_turn();
+        assert_eq!((g.turn, g.round), (2, 2));
+        // The round still ends there when the country that opened is out.
+        g.players[2].out = true;
+        for _ in 0..4 { g.end_turn(); }
+        assert_eq!((g.turn, g.round), (3, 3));
     }
 }

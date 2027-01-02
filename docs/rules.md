@@ -26,6 +26,7 @@ There are always four countries. Any country without a person is played by the A
 - Each country holds its home region. The other 20 regions are neutral.
 - Each country starts with 1 money, 1 chip and 1 talent, and stands at step 0.
 - Tension starts at 0.
+- Choose at random which country goes first, for example by rolling a die and rolling again on a 5 or 6.
 
 ## The map
 
@@ -52,7 +53,7 @@ There is no base income. You get only what your regions, buildings and track pos
 1. Collect your income.
 2. Take up to three actions. You may end your turn early.
 
-Countries take turns in the order in the table above. After all four, the round ends.
+Countries take turns in the order in the table above, starting from the one that goes first and going back to the top after Brazil. After all four, the round ends. The same country goes first in every round.
 
 ## Actions
 
@@ -69,7 +70,7 @@ Countries take turns in the order in the table above. After all four, the round 
 | Spy: steal talent | 2 money | Take up to 2 talent from a rival |
 | Sabotage | 3 money, 1 talent | A rival moves back a step, and tension rises by 1 |
 | Raise tension | 1 money | Tension rises by 1. Not during a war |
-| Attack | 2 money, 1 talent | War only: take a neighbouring region at once |
+| Attack | 5 money, 1 talent | War only: take a neighbouring region at once |
 
 ## Taking regions
 
@@ -146,30 +147,22 @@ An attack that lands also ends the leader's turn. Nobody is eliminated, and play
 
 ## AI player rule book
 
-For each AI action, take the first rule that applies.
+For each AI action, go down this list and do the first thing it can. Then start again from the top for its next action.
 
-1. **Defend:** if a rival could take its home with one invest, raise its loyalty, if it is below 8.
+1. **Defend:** if a rival's next invest would take its home, raise its home's loyalty.
 2. **Stop the leader:** if a rival is at step 9, sabotage that rival.
-3. **Home Market:** if it has no Market at home, build one there, if it can afford to and the home has no building.
-4. **Expand for income:** while it earns less than 5 money a turn, take a neutral market region next to it, if there is one.
-5. **Save for a Market:** if it has 2 money or less in the bank, has no Market and has room for one, end the turn.
-6. **Expand:** while it holds fewer than 4 regions, invest in the region closest to flipping, preferring talent on a tie.
-7. **Take:** if it can flip a region now, invest there. Prefer chip regions and rivals' regions.
-8. **Build up:** if it can afford to and has room, build a Market if it has none, then a Fab if it has none, then a University if it has none. Build in the region nearest home that has room: home first, then its neighbours, then further out. Never build for a resource it already produces 6 or more of a turn.
-9. **Attack:** during a war, first finish off a weak rival: if one holding 3 regions or fewer is in reach, attack it as many times as it can pay for, weakest first. Otherwise seize one neighbouring region, at most once a turn, and only if it holds more talent than its next research step costs.
-10. **Research:** if it can afford to, and has not already done so twice this turn.
-11. **Build more:** if it can afford to and has room, build a Market while it earns fewer than 6 money a turn. Otherwise build a University if its talent income is lower than its chip income, or a Fab if not, only for a resource it produces fewer than 6 of. Build in the region nearest home that has room: home first, then its neighbours, then further out.
-12. **Trade:** with its last action, if it is short of chips for its next step and holds at least 3 more talent than that step costs, trade 3 talent for a chip.
-13. **Save up:** money matters most. While it holds 4 or more regions, has room for a Market and has built none, it does not roll the die: the action is not used and it keeps its money.
-14. **Otherwise, roll the die.** If it cannot afford the result, the action is lost.
+3. **Build:** build for its scarcest resource: a Market for money, a Fab for chips, a University for talent. Build in the region nearest home that has room.
+4. **Take:** invest in a region that this one invest will take.
+5. **Research:** move up a step.
+6. **Attack:** in a war, take a region from whichever rival is furthest up the track.
 
-| Roll | Action |
-| --- | --- |
-| 1 to 4 | Invest in the region closest to flipping |
-| 5 | Spy on the most advanced rival, stealing whichever of chips or talent it has more of |
-| 6 | Raise tension |
+If it can do none of these, it ends its turn and keeps what it has.
 
-If two targets tie, roll to choose between them. AI countries raise loyalty only to defend their home.
+**Scarcest resource:** the one it earns least of each turn. If tied, money comes first, then chips, then talent.
+
+**Choosing a region in rules 4 and 6:** prefer one that gives its scarcest resource, then one with a building, then a chip region.
+
+If there is still a tie, roll a die to choose.
 
 **Cyber attack:** each AI rival rolls a 12-sided die once, after the people have bid, and bids the number rolled. It bids less if it cannot pay. In the first cyber attack of the game, each AI bids 1 less than its roll.
 
@@ -181,9 +174,10 @@ If two targets tie, roll to choose between them. AI countries raise loyalty only
 
 These come from 5,000 simulated games between AI players only, so people may play differently.
 
-- Games are long: a typical one takes about 19 rounds, which may be more than the hour we want.
+- Games are long: a typical one takes about 17 rounds and 1 in 10 takes 46 or more, which may be more than the hour we want.
 - War is meant to be rare, but it happens in about 2 games in 3.
-- The countries are uneven: in AI-only games America wins about 4 games in 10 and Brazil about 1 in 6.
+- The countries are not quite even: in AI-only games America wins about 31 in 100, China 27, Europe 25 and Brazil 18.
+- Conquest may still be too strong: an AI that never researches and only builds, invests and attacks wins about 4 games in 10 against three that follow the rule book.
 
 ## Ideas not in the game yet
 
