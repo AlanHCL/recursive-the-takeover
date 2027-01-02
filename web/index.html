@@ -1,115 +1,201 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0f1626"><meta name="description" content="Four countries race to a self-improving AI. A strategy game for the web, phones and headsets.">
 <title>Recursive: The Takeover</title>
 <style>
-body{margin:0;background:#0b1020;color:#e8ecf8;font:14px system-ui,sans-serif;display:flex;height:100vh;overflow:hidden}
-#scene{flex:1;min-width:0;overflow:auto;padding:10px;box-sizing:border-box}
-.lane{display:grid;grid-template-columns:minmax(76px,130px) repeat(3,minmax(44px,70px)) repeat(11,minmax(0,1fr));gap:2px;margin-bottom:2px;align-items:stretch}
-.lane b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px}.lane.now b{text-decoration:underline}.lane.out{opacity:.4}.caption{font-size:12px;color:#9aa6c8;margin-bottom:3px}
-.num{text-align:center;font-weight:700;font-size:14px;white-space:nowrap}b.num{font-size:12px}.num small{font-weight:400;font-size:11px;color:#8fd6a8}
-.cell{background:#1c2647;border-radius:3px;text-align:center;min-height:18px;font-weight:700;color:#fff;text-shadow:0 0 3px #000}
-.cell small{display:block;font-weight:400;color:#c9d3f0;white-space:nowrap}.cell small .icon{width:12px;height:12px}.cell small.pay{color:#8fd6a8}
-#map{overflow:auto;margin-top:8px}#map svg{display:block;width:100%;min-width:760px;max-height:calc(100vh - 210px);margin:0 auto}
-.lane .flag{width:18px;height:12px;vertical-align:-1px;margin-right:4px}
+@font-face{font-family:Barlow;font-weight:400 600;font-display:swap;src:url(vendor/barlow/500.woff2) format("woff2")}
+@font-face{font-family:Barlow;font-weight:700 900;font-display:swap;src:url(vendor/barlow/700.woff2) format("woff2")}
+/* The interface is ink and ivory on purpose: blue, purple, red and yellow belong to the four countries.
+   Gold is kept for events, orange for tension and war. */
+:root{color-scheme:dark;--ink:#0a0f1a;--panel:#0f1626;--raised:#1a2438;--line:#2a3652;--edge:#3b4a6b;--text:#e9edf6;--dim:#9aa5bd;--gain:#8fd6a8;--gold:#f2c75c;--hot:#ff8a5c;--sea:#0d1b2c}
+body{margin:0;background:var(--ink);color:var(--text);font:500 15px/1.35 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums;display:flex;height:100vh;height:100dvh;overflow:hidden}
+button{background:var(--raised);color:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:0;cursor:pointer;font:inherit;touch-action:manipulation;transition:background .12s,border-color .12s}
+button:disabled{opacity:.5;cursor:default}
+button.on{background:var(--text);border-color:#fff;color:var(--ink);font-weight:700}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+h1{font-size:18px;margin:0}h2{font-size:14px;margin:12px 0 4px;color:var(--dim)}
+.flag{border-radius:2px}
 .icon{width:1.15em;height:1.15em;vertical-align:-.2em;margin:0 1px}
-.land{fill:#233a5e;stroke:#4a6a9c;stroke-width:1}.route{fill:none;stroke:#a8dcff;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:.1 10}.land-route{stroke:#f0d58c}.route-name{fill:#a8dcff;font-size:13px}.event-card{cursor:pointer}.card-face{fill:#fbf3dd;stroke:#ffd66b;stroke-width:3}.event-card text{fill:#231c10}.event-card .card-round{font-size:10px;font-weight:700;letter-spacing:.1em;fill:#8a6d25}.event-card .card-title{font-size:14.5px;font-weight:700}.event-card .card-about{font-size:12px}.event-card .card-change{font-size:12px;font-weight:600}.event-card .card-close{font-size:14px}.card-rule{stroke:#d9c690}.changed{outline:2px solid #ffd66b;outline-offset:-1px;border-radius:4px}.tile text{fill:#c9d3f0;font-size:12px;text-anchor:middle}
-.tile text.name{fill:#fff;font-size:13px;font-weight:700}.tile text.adds{fill:#fff;font-size:16px;font-weight:700}.tile.owned text{fill:#0b1020}.tile text.dep{fill:#000;font-weight:700}
-.tile.open{cursor:pointer}.tile.open rect:first-of-type{stroke:#fff;stroke-width:3;stroke-dasharray:7 4}.tile.open:hover rect:first-of-type{stroke-dasharray:none}.tile.target{cursor:pointer}.tile.target rect{fill:#3a4c8f}
-#side{width:340px;overflow:auto;padding:12px;background:#141b33;box-sizing:border-box}
-h1{font-size:18px;margin:0 0 6px}h2{font-size:13px;margin:12px 0 4px;color:#9aa6c8}
-button{background:#26325c;color:inherit;border:1px solid #42528c;border-radius:6px;padding:6px 10px;margin:0 4px 4px 0;cursor:pointer;font:inherit}
-button:disabled{opacity:.35;cursor:default}button.on{background:#4f6bd8}
-#log div{padding:2px 0;border-bottom:1px solid #222c50}
-#news{display:grid;grid-template-columns:1fr;gap:16px;margin-top:8px}#news section{height:128px;overflow:auto}#news h2{margin:0 0 4px}
-/* The news reads downwards: a heading for each round, and the event card between rounds. */
-#log h3{margin:14px 0 4px;padding-bottom:3px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#9fb4ff;border-bottom:2px solid #3a4c8c}#log h3:first-child{margin-top:0}
-#log .flag{width:18px;height:12px;vertical-align:-1px;margin-right:6px}#log div.war{color:#ff8a5c;font-weight:700}
-#log .event{margin:12px 0;padding:8px 10px;border:2px solid #f2c75c;border-radius:10px;background:#2b2620}
-#log .event>small{display:block;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#f2c75c}#log .event>div{border:0;padding:0}
-#log .changes{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;font-weight:700}#log .changes .flag{margin-right:3px}
-#log{padding-bottom:70vh}#sidenews{flex:1;min-height:220px;overflow:auto}
-#sidetabs{display:flex;border-bottom:1px solid #2f3e74}#sidetabs[hidden]{display:none}
-#sidetabs button{flex:1;margin:0;padding:8px 4px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:#9aa6c8}
-#sidetabs button.on{color:#fff;border-bottom-color:#7f9bff;background:#1b2550}#sidetabs button.new::after{content:' •';color:#ffd66b}
-#sidenews h2{font-size:15px;margin:0 0 4px}
-#sidetabs button.call,#tabs button.call{color:#1a1400;font-weight:700;background:#ffd66b;border-bottom-color:#fff3c4;animation:call 1.1s ease-in-out infinite alternate}
-@keyframes call{to{background:#8a6a1c;color:#fff}}
-@media(prefers-reduced-motion:reduce){#sidetabs button.call,#tabs button.call{animation:none}}
-body:not([data-side=news]) #sidenews{display:none}body[data-side=news] #buttons{display:none}
-button .cost{margin-left:7px;white-space:nowrap}
-#splash .banner{display:block;width:100%;aspect-ratio:3/1;object-fit:cover;border-radius:14px;border:1px solid #2c3a6b;margin-bottom:18px}
-#side{display:flex;flex-direction:column;gap:9px;padding:0 14px 10px}
-.strip{position:relative;margin:0 -14px;flex:none}.strip img{display:block;width:100%;height:72px;object-fit:cover}
-.strip h1{position:absolute;left:14px;bottom:8px;margin:0;font-size:22px;line-height:1.1;text-shadow:0 1px 6px #000}
-.strip h1 span{display:block;font-size:10px;letter-spacing:.34em;text-transform:uppercase;color:#c3d0ff}
-.strip button{position:absolute;top:8px;right:8px;margin:0;background:#0b1020cc;font-size:12px;padding:4px 10px}
-#status{display:flex;flex-direction:column;gap:10px}
-.turn{display:flex;align-items:center;gap:10px;background:#1b2550;border-radius:10px;padding:7px 12px;border-left:4px solid var(--seat)}
-.turn .flag{width:36px;height:24px;border-radius:3px}.turn div{flex:1}.turn small{display:block;color:#9aa6c8;font-size:11px;text-transform:uppercase;letter-spacing:.08em}.turn b{font-size:17px}
-.pips{display:flex;gap:5px}.pips i{width:11px;height:11px;border-radius:50%;border:2px solid #9fb4ff}.pips i.on{background:#9fb4ff}
-.meta{display:flex;align-items:center;gap:8px;color:#9aa6c8;font-size:12px}.meta .bar{flex:1;display:flex;gap:2px}.meta .bar i{flex:1;height:6px;border-radius:2px;background:#26325c}.meta .bar i.on{background:#ff8a5c}
-.res{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.res div{background:#0f1630;border-radius:10px;padding:5px 4px;text-align:center}
-.res b{font-size:20px;vertical-align:middle}.res .icon{width:18px;height:18px;margin-left:5px}.res small{display:block;color:#8fd6a8;font-size:11px}
-.notice{background:#3a1d2a;border:1px solid #7a3048;border-radius:8px;padding:8px 10px;font-size:13px}
-.hint{color:#9aa6c8;font-size:12px}
-#buttons{display:flex;flex-direction:column;gap:4px}
-#buttons h2{font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin:5px 0 0;color:#7f8ab0}
-#buttons button{display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:5px 12px;text-align:left;border-radius:8px;background:#1e2a55;border-color:#2f3e74}
-#buttons button:hover:enabled{background:#283770;border-color:#6178c4}
-#buttons button .name{flex:1}#buttons button .flag{width:24px;height:16px}#buttons button .name .flag{margin-left:6px;vertical-align:-3px}#buttons button .cost{margin:0}
-#buttons button:disabled{opacity:.38;background:transparent}
-#buttons button.primary{justify-content:center;background:#4f6bd8;border-color:#6f88ee;font-weight:600;margin-top:8px;padding:9px;position:sticky;bottom:0}
-#buttons button.primary .name{flex:none}
-#xr{position:fixed;right:14px;bottom:14px;z-index:3;background:#4f6bd8}#menu>#xr{position:static}
-#splash{position:fixed;inset:0;background:radial-gradient(120% 80% at 50% 0,#1d2c5e,#0b1020 65%);overflow:auto;display:flex;padding:24px 16px;box-sizing:border-box;z-index:2}
-#splash .card{margin:auto;width:100%;max-width:440px;text-align:center}
-.title h1{font-size:40px;font-weight:800;letter-spacing:.01em;margin:0}.title p{margin:0}
-.title .sub{font-size:15px;letter-spacing:.42em;text-transform:uppercase;color:#8fa6e8;padding-left:.42em}
-.title .tag{color:#9aa6c8;margin-top:14px}
-#menu{margin-top:30px}#menu h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#9aa6c8;font-weight:600;margin:0 0 12px}
-#menu p{color:#9aa6c8;font-size:13px;margin:10px 0}
-.seats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-#menu .seats button{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0;padding:16px 4px 10px;background:#151e3d;border:1px solid #27345f;border-radius:12px;transition:border-color .15s,background .15s}
-#menu .seats button:hover:enabled{background:#1c2750;border-color:#5a70b8}
-#menu .seats button.on{border-color:#7f9bff;background:#22305f;box-shadow:0 0 0 1px #7f9bff}
-.seats .flag{width:42px;height:28px;border-radius:3px}.seats small{font-size:11px;color:#9aa6c8;min-height:14px;line-height:14px}.seats button.on small{color:#b9c8ff}
-#menu>button{display:block;width:100%;margin:12px 0 0;padding:12px;border-radius:10px}
-#menu>button.on{background:#4f6bd8;border-color:#6f88ee;font-weight:600}
-#invite{margin-top:28px;padding-top:16px;border-top:1px solid #222c50;color:#7f8ab0;font-size:13px}#invite div{margin-bottom:6px}
-#splash button.link{background:none;border:0;color:#9fb4ff;padding:4px 10px;margin:0;font-size:13px}#splash button.link:hover{text-decoration:underline}
-#splash details{margin-top:10px;font-size:13px;line-height:1.5}#splash summary{color:#9fb4ff;margin:0}
-.how{text-align:left;background:#121a36;border:1px solid #27345f;border-radius:12px;padding:4px 18px 14px;margin-top:12px}
-.how h3{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8fa6e8;margin:16px 0 4px}.how p{margin:4px 0}.how ul{margin:4px 0;padding-left:18px;color:#c5cde6}.how li{margin:3px 0}
-.how table{width:100%;border-collapse:collapse;margin:8px 0;font-size:12px;text-align:center}.how th{text-align:left;font-weight:600;color:#9aa6c8}.how td,.how th{padding:3px 2px;border-bottom:1px solid #27345f}
 [hidden]{display:none!important}
-details p{margin:6px 0;color:#c5cde6}summary{cursor:pointer;margin-top:10px}
+*{scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
+
+/* ---- board: the breakthrough track, then the map in whatever room is left */
+#scene{flex:1;min-width:0;padding:12px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px}
+#news{display:none}
+#track{flex:none}
+.caption{font-size:13px;color:var(--dim);margin-bottom:6px}
+.lane{display:grid;grid-template-columns:minmax(84px,140px) repeat(3,minmax(50px,76px)) repeat(11,minmax(0,1fr));gap:2px;margin-bottom:3px;align-items:center;border-radius:6px}
+.lane b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px}
+.lane .flag{width:21px;height:14px;vertical-align:-1px;margin:0 7px 0 6px}
+.lane.now{background:var(--raised);box-shadow:0 0 0 1px var(--edge)}
+.lane.out{opacity:.4}
+.lane>b:first-child:not(:has(.flag)){color:var(--dim);font-weight:500;padding-left:6px}
+.num{text-align:center;font-weight:700;font-size:16px;white-space:nowrap}
+.num small{font-weight:500;font-size:13px;color:var(--gain)}
+.cell{background:var(--panel);box-shadow:inset 0 0 0 1px #1e293f;border-radius:3px;text-align:center;min-height:22px;line-height:22px;font-weight:700;align-self:stretch}
+.cell.at{color:var(--ink);font-size:16px}
+.cell small{display:block;font-weight:500;font-size:13px;line-height:16px;color:#c6cfe0;white-space:nowrap}
+.cell small .icon{width:13px;height:13px;margin-left:2px}.cell small.pay{color:var(--gain)}
+.cell.goal{box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold)}
+.changed{outline:2px solid var(--gold);outline-offset:-1px;border-radius:4px}
+#map{flex:1;min-height:0;overflow:hidden;border-radius:12px;background:var(--sea);box-shadow:inset 0 0 0 1px var(--line)}
+#map svg.world{display:block;width:100%;height:100%;overflow:visible}
+
+/* ---- the map's own picture (the headset uses these rules too) */
+.sea{fill:#0d1b2c}.grid{fill:none;stroke:#8fb4dc;stroke-opacity:.07}
+.shelf{fill:none;stroke:#5b8fc4;stroke-opacity:.1;stroke-linejoin:round}
+.land{fill:#2b3b50;stroke:#5f7a99;stroke-width:.9;stroke-linejoin:round}
+.route{fill:none;stroke:#8fd0f5;stroke-width:3.2;stroke-linecap:round;stroke-dasharray:.1 9}.land-route{stroke:#e6cf8e}
+.route-name{fill:#8fd0f5;font-size:15px}
+.tile text{fill:#fff;font-size:14px;text-anchor:middle}
+.tile text.name{font-weight:700;font-size:14.5px;fill:#dfe6f3}.tile.owned text.name{fill:#0a0f1a}
+.tile text.adds{font-size:18px;font-weight:700}
+.tile text.score{font-size:16px;font-weight:700;text-anchor:start}
+.tile text.dep{font-weight:700;font-size:14px}
+.tile .under{fill:#000;fill-opacity:.38}.tile .body{fill:#131c2d}.tile .edge{fill:none;stroke-width:2}
+.tile.dim{opacity:.4}
+.tile.open,.tile.target{cursor:pointer}
+.tile.open .edge{stroke:#fff;stroke-width:3;stroke-dasharray:7 4}.tile.open:hover .edge{stroke-dasharray:none}
+.tile.target .edge{stroke:#fff;stroke-width:4}.tile.target:hover .body{fill:#33415f}
+.tile .tab{fill:#0a0f1a;stroke:#fff;stroke-width:1.5}.tile .tab.takes{fill:#8fd6a8}.tile text.tab-words{font-size:12.5px;font-weight:700}.tile text.tab-words.takes{fill:#0a0f1a}
+.tile .flash{fill:#fff;opacity:0;pointer-events:none}.tile.took .flash{animation:took .65s ease-out}
+@keyframes took{from{opacity:.85}to{opacity:0}}
+.event-card{cursor:pointer}.card-face{fill:#1d1a17;stroke:#f2c75c;stroke-width:2}
+.event-card text{fill:#f4ecd9}.event-card .card-round{font-size:11px;font-weight:700;letter-spacing:.06em;fill:#f2c75c}
+.event-card .card-title{font-size:17px;font-weight:700}.event-card .card-about{font-size:13px;fill:#d6cbb3}.event-card .card-change{font-size:13px;font-weight:700}.event-card .card-close{font-size:14px}.card-rule{stroke:#5d5036}
+
+/* ---- side panel: whose turn, what you hold, what you can do */
+#side{width:clamp(300px,25vw,400px);overflow:auto;padding:0 14px 12px;background:var(--panel);border-left:1px solid var(--line);box-sizing:border-box;display:flex;flex-direction:column;gap:10px}
+.strip{position:relative;margin:0 -14px;flex:none}.strip img{display:block;width:100%;height:72px;object-fit:cover;-webkit-mask:linear-gradient(#000 40%,transparent);mask:linear-gradient(#000 40%,transparent)}
+.strip h1{position:absolute;left:14px;bottom:8px;font-size:25px;line-height:1;text-shadow:0 1px 8px #000}
+.strip h1 span{display:block;font-size:13px;font-weight:500;color:#c6cfe0;margin-top:3px}
+.corner{position:absolute;top:10px;right:10px;display:flex;gap:6px}.strip button{background:#0a0f1ad9;font-size:14px;padding:5px 12px}#sound{padding:5px 9px}#sound .icon{width:18px;height:18px;vertical-align:-4px}
+#status{display:flex;flex-direction:column;gap:10px}
+.turn{display:flex;align-items:center;gap:12px;border-radius:10px;padding:8px 12px;background:linear-gradient(90deg,color-mix(in srgb,var(--seat) 34%,var(--raised)),var(--raised) 75%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--seat) 55%,transparent)}
+.turn .flag{width:39px;height:26px;border-radius:3px}.turn div{flex:1;line-height:1.15}.turn small{display:block;color:#c6cfe0;font-size:13px}.turn b{font-size:20px}
+.pips{display:flex;gap:5px}.pips i{width:11px;height:11px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--text)}.pips i.on{background:var(--text)}
+.meta{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:14px;white-space:nowrap}
+.meta .bar{flex:1;display:flex;gap:2px}.meta .bar i{flex:1;height:7px;border-radius:2px;background:#263149}.meta .bar i.on{background:var(--hot)}.meta .hot{color:var(--hot);font-weight:700}
+.res{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.res div{background:var(--ink);box-shadow:inset 0 0 0 1px #1e293f;border-radius:10px;padding:6px 4px;text-align:center}
+.res b{font-size:23px;line-height:1.1;vertical-align:middle}.res .icon{width:20px;height:20px;margin-left:6px;vertical-align:middle}.res small{display:block;color:var(--gain);font-size:13px}
+.notice{background:#35201c;border:1px solid #8a4a33;border-radius:8px;padding:8px 10px;font-size:14px}
+.notice.win{background:#1d1a17;border-color:var(--gold);color:var(--gold);font-size:20px;font-weight:700;text-align:center}
+.hint{color:var(--dim);font-size:14px}
+#sidetabs{display:flex;gap:3px;padding:3px;background:var(--ink);border-radius:10px;flex:none}
+#sidetabs button{flex:1;padding:6px 4px;border:0;border-radius:7px;background:none;color:var(--dim)}
+#sidetabs button.on{color:var(--text);background:var(--raised);font-weight:700}
+#sidetabs button.new::after{content:' •';color:var(--gold)}
+#sidetabs button.call,#tabs button.call{color:#1a1400;font-weight:700;background:var(--gold);animation:call 1.1s ease-in-out infinite alternate}
+@keyframes call{to{background:#a88432}}
+body:not([data-side=news]) #sidenews{display:none}body[data-side=news] #buttons{display:none}
+#buttons{display:flex;flex-direction:column;gap:4px}
+#buttons h2{font-size:14px;margin:6px 0 1px}
+#buttons button{display:flex;align-items:center;gap:10px;width:100%;padding:5px 12px 5px 10px;text-align:left}
+#buttons button:hover:enabled{background:#243250;border-color:#6b7c9f}
+#buttons button .name{flex:1}#buttons button .flag{width:24px;height:16px}#buttons button .name .flag{margin-left:6px;vertical-align:-3px}
+#buttons button .act{width:20px;height:20px;flex:none;margin:0}
+#buttons button .cost{white-space:nowrap;font-weight:700}#buttons button .cost.short{color:var(--hot)}
+#buttons button .note{color:var(--dim);font-size:13.5px;line-height:1.15;text-align:right}#buttons button .note.good{color:var(--gain);font-weight:700}
+#buttons button:disabled{background:none;border-color:#1e293f;opacity:1;color:#8390aa}#buttons button:disabled .icon{opacity:.55}
+#buttons button.primary{justify-content:center;background:var(--text);border-color:#fff;color:var(--ink);font-weight:700;font-size:16px;margin-top:8px;padding:10px;position:sticky;bottom:0;box-shadow:0 0 0 6px var(--panel),0 14px 0 6px var(--panel)}
+#buttons button.primary:hover:enabled{background:#fff}#buttons button.primary .name{flex:none}
+
+/* The news reads downwards: a heading for each round, and the event card between rounds. */
+#sidenews{flex:1;min-height:220px;overflow:auto}#sidenews h2{font-size:15px;margin:0 0 4px}
+#log{padding-bottom:70vh}#log div{padding:4px 0;border-bottom:1px solid #1c263b}
+#log h3{margin:16px 0 4px;font-size:16px}#log h3:first-child{margin-top:0}
+#log .flag{width:21px;height:14px;vertical-align:-2px;margin-right:8px}#log div.war{color:var(--hot);font-weight:700}
+#log .event{margin:12px 0;padding:9px 12px;border:1px solid var(--gold);border-radius:10px;background:#1d1a17}
+#log .event>small{display:block;font-size:13px;color:var(--gold)}#log .event>b{font-size:17px}#log .event>div{border:0;padding:0}
+#log .changes{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:5px;font-weight:700}#log .changes .flag{margin-right:4px}
+
+/* ---- the cyber attack, one bid at a time */
+#reveal{position:fixed;inset:0;z-index:2;display:flex;padding:16px;box-sizing:border-box;background:#060a12c9;overflow:auto}
+.reveal-card{margin:auto;width:100%;max-width:560px;box-sizing:border-box;padding:22px 24px;border-radius:16px;text-align:center;background:linear-gradient(color-mix(in srgb,var(--seat) 20%,var(--panel)),var(--panel) 55%);border:1px solid color-mix(in srgb,var(--seat) 55%,var(--line))}
+.reveal-card h2{margin:0 0 16px;font-size:26px;line-height:1.15;color:var(--text)}.reveal-card h2 .flag{width:36px;height:24px;margin-right:12px;vertical-align:-3px}
+.bids{display:flex;justify-content:center;gap:12px}
+.bid{flex:1;max-width:150px;padding:14px 6px 8px;border-radius:12px;background:color-mix(in srgb,var(--seat) 22%,var(--ink));border:2px solid var(--seat)}
+.bid .flag{width:42px;height:28px}.bid small{display:block;color:#c6cfe0;font-size:14px;margin-top:4px}.bid b{display:block;font-size:64px;line-height:1.1}
+.bid.down{background:repeating-linear-gradient(45deg,var(--ink) 0 8px,var(--panel) 8px 16px);border-color:var(--edge)}.bid.down b{color:#7b86a0}
+.bid.fresh{animation:turnover .45s ease-out}@keyframes turnover{from{transform:perspective(600px) rotateY(90deg)}60%{transform:perspective(600px) rotateY(-12deg) scale(1.05)}to{transform:none}}
+.sum{margin:14px 0 8px;font-size:17px;color:#c6cfe0}.sum b{font-size:32px;color:#fff;margin-right:4px}
+.meter{display:flex;gap:4px}.meter i{flex:1;height:26px;line-height:26px;border-radius:5px;font-style:normal;font-weight:700;color:#fff;background:linear-gradient(90deg,#b5502a var(--full),#263149 var(--full))}
+.detail{margin:14px 0 0;font-size:19px;font-weight:700}.stopped .detail{color:var(--gain)}.failed .detail{color:var(--hot)}
+/* ---- the guided first turn: a ring round what it is about, and a note beside it. The game under it can still be pressed. */
+#spot{position:fixed;z-index:2;border-radius:12px;box-shadow:0 0 0 2px var(--gold),0 0 0 200vmax #060a1294;pointer-events:none}
+#coach{position:fixed;z-index:3;width:min(330px,calc(100vw - 24px));box-sizing:border-box;padding:14px 16px 12px;border-radius:12px;background:var(--text);color:var(--ink);box-shadow:0 8px 30px #000a}
+#coach b{font-size:19px}#coach p{margin:4px 0 12px;line-height:1.35}.coach-row{display:flex;align-items:center;gap:6px}.coach-row small{flex:1;font-size:14px;color:#55607a}
+#coach button{min-height:38px;padding:6px 16px;background:none;border:0;color:var(--ink);text-decoration:underline;text-underline-offset:3px}#coach button.on{background:var(--ink);color:var(--text);text-decoration:none}
+
+/* ---- start screen */
+#splash{position:fixed;inset:0;background:radial-gradient(90% 60% at 50% 12%,#1a2b4d,var(--ink) 75%);overflow:auto;display:flex;padding:20px 16px;box-sizing:border-box;z-index:2}
+#splash .card{margin:auto;width:100%;max-width:560px;text-align:center}
+#splash .banner{display:block;position:relative;left:50%;width:min(1100px,100vw);height:clamp(150px,33vh,340px);margin:-20px 0 -14px;transform:translateX(-50%);object-fit:cover;-webkit-mask:radial-gradient(closest-side,#000 55%,transparent);mask:radial-gradient(closest-side,#000 55%,transparent)}
+.title{position:relative}.title h1{font-size:clamp(50px,9vw,76px);font-weight:700;letter-spacing:-.02em;line-height:.95}.title p{margin:0}
+.title .sub{font-size:clamp(22px,3.4vw,28px);color:#c6cfe0;line-height:1.2}.title .tag{color:var(--dim);margin-top:10px;font-size:17px}
+#menu{margin-top:26px}#menu h2{font-size:16px;color:var(--text);margin:0 0 12px}#menu p{color:var(--dim);margin:12px 0}
+.seats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#menu .seats button{--seat:#9aa5bd;display:flex;flex-direction:column;align-items:center;gap:7px;padding:18px 4px 10px;font-size:17px;background:linear-gradient(color-mix(in srgb,var(--seat) 16%,var(--panel)),var(--panel));border:1px solid color-mix(in srgb,var(--seat) 45%,var(--line));border-radius:12px;color:var(--text)}
+#menu .seats button:hover:enabled{border-color:var(--seat)}
+#menu .seats button.on{background:color-mix(in srgb,var(--seat) 34%,var(--panel));border-color:var(--seat);box-shadow:0 0 0 2px var(--seat)}
+.seats .flag{width:54px;height:36px;border-radius:4px}.seats small{font-size:14px;font-weight:500;color:#c6cfe0;min-height:18px;line-height:18px}
+#menu>button{display:block;width:100%;margin:12px 0 0;padding:12px;border-radius:10px;font-size:17px}
+#menu>button:hover:enabled:not(.on){background:#243250}
+#invite{margin-top:22px;color:var(--dim);font-size:14px}#invite div{margin-bottom:4px}
+#splash button.link{background:none;border:0;color:var(--text);padding:6px 10px;text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:4px}#splash button.link:hover{text-decoration-color:currentColor}
+#splash summary{cursor:pointer;margin-top:8px;padding:6px}
+.how{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px 20px 16px;margin-top:8px}
+.how h3{font-size:17px;margin:18px 0 4px}.how p{margin:4px 0;color:#c6cfe0}.how ul{margin:4px 0;padding-left:18px;color:#c6cfe0}.how li{margin:4px 0}
+.how table{width:100%;border-collapse:collapse;margin:8px 0;font-size:14px;text-align:center}.how th{text-align:left;font-weight:500;color:var(--dim)}.how td,.how th{padding:4px 2px;border-bottom:1px solid var(--line)}
+#xr{position:fixed;right:14px;bottom:14px;z-index:3;background:var(--text);border-color:#fff;color:var(--ink);font-weight:700;padding:9px 16px}#menu>#xr{position:static}
 #tabs{display:none}
-/* Small screens: the header and your status stay put, and the rest is one section at a time. Keep the query in step with app.js. */
+
+@media(max-width:1180px) and (min-width:701px){.cell small .icon{width:11px;height:11px;margin-left:1px}.lane{grid-template-columns:minmax(84px,110px) repeat(3,minmax(44px,60px)) repeat(11,minmax(0,1fr))}}
+/* A tablet held upright: the board across the top, then your status beside your moves. */
+@media(min-width:701px) and (max-width:1100px) and (min-height:501px) and (orientation:portrait){
+body{flex-direction:column}#scene{flex:none}#map{flex:none;aspect-ratio:1240/765}
+#side{flex:1;min-height:0;width:100%;border:0;border-top:1px solid var(--line);display:grid;grid-template:auto 1fr/minmax(250px,2fr) 3fr;gap:10px 16px;overflow:hidden}
+.strip{grid-area:1/1;margin-right:0}#status{grid-area:2/1;overflow:auto}#sidetabs{grid-area:1/2;align-self:end}#buttons,#sidenews{grid-area:2/2;min-height:0;overflow:auto}
+}
+/* Small screens: your status stays on top, the sections are tabs at the bottom. Keep the query in step with app.js. */
 @media(max-width:700px),(max-height:500px){
-body{flex-direction:column;height:100dvh}#side,#scene{display:contents}
-.strip{order:1;margin:0;flex:none}.strip img{height:46px}.strip h1{bottom:11px;font-size:18px}.strip h1 span{display:none}
-#status{order:2;flex:none;gap:6px;padding:6px 10px;background:#141b33}
-.turn{padding:4px 10px}.turn .flag{width:30px;height:20px}.turn b{font-size:15px}
-.res div{padding:2px}.res b{font-size:16px}.res .icon{width:15px;height:15px}.res small{display:inline;margin-left:5px}.res small::first-letter{letter-spacing:.02em}
-.hint{display:none}.notice{padding:4px 8px;font-size:12px}
-#tabs{order:3;flex:none;display:flex;background:#141b33;border-bottom:1px solid #2f3e74}
-#tabs button{flex:1;margin:0;padding:11px 4px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:#9aa6c8}
-#tabs button.on{color:#fff;border-bottom-color:#7f9bff;background:#1b2550}#tabs button.new::after{content:' •';color:#ffd66b}
-#buttons,#track,#map,#news{order:4;flex:1;min-height:0;min-width:0;overflow:auto;padding:8px 10px;box-sizing:border-box;margin:0}
-body:not([data-tab=actions]) #buttons,body:not([data-tab=map]) #map,body:not([data-tab=track]) #track,body:not([data-tab=news]) #news{display:none}
-#buttons{background:#141b33;flex-wrap:nowrap}#buttons>*{flex:none}#buttons button{padding:9px 12px}#buttons button.primary{bottom:-8px}
-#map{padding:0}#map svg{max-height:none;min-width:760px}
-#sidetabs,#sidenews{display:none}body[data-side=news] #buttons{display:flex}body:not([data-tab=actions])[data-side=news] #buttons{display:none}#news{display:block}body[data-tab=news] #news section{height:auto;overflow:visible;margin-bottom:16px}
+body{flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}#side,#scene{display:contents}
+.strip{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));margin:0;z-index:1}.strip img,.strip h1{display:none}.corner{position:static}#sound{display:none}.strip button{min-height:46px;padding:5px 14px}
+#status{order:2;flex:none;gap:7px;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+.turn{padding:4px 12px;min-height:38px;margin-right:84px}.turn .flag{width:33px;height:22px}.turn b{font-size:18px}
+.res{gap:6px}.res div{padding:3px 2px}.res b{font-size:18px}.res .icon{width:16px;height:16px;margin-left:4px}.res small{display:inline;margin-left:6px;vertical-align:middle}
+.hint:not(.key){display:none}.notice{padding:5px 9px}
+#sidetabs,#sidenews{display:none}
+#tabs{order:5;flex:none;display:flex;background:var(--panel);border-top:1px solid var(--line)}
+#tabs button{flex:1;padding:7px 4px 6px;border:0;border-radius:0;background:none;color:var(--dim);font-size:13px;font-weight:500;position:relative}
+#tabs button .icon{display:block;width:22px;height:22px;margin:0 auto 1px}
+#tabs button.on{color:var(--text);background:var(--raised)}#tabs button.call{color:#1a1400}
+#tabs button.new::after{content:'';position:absolute;top:7px;left:calc(50% + 12px);width:8px;height:8px;border-radius:50%;background:var(--gold)}
+#buttons,#track,#map,#news{order:4;flex:1;min-height:0;min-width:0;overflow:auto;padding:8px 10px;box-sizing:border-box}
+body:not([data-tab=actions]) #buttons,body:not([data-tab=map]) #map,body:not([data-tab=track]) #track{display:none}
+body[data-tab=news] #news{display:block}body[data-side=news] #buttons{display:flex}body:not([data-tab=actions])[data-side=news] #buttons{display:none}
+#buttons{flex-wrap:nowrap;background:var(--panel)}#buttons>*{flex:none}#buttons button{min-height:44px}#buttons button.primary{bottom:-8px;box-shadow:0 0 0 8px var(--panel)}
+/* The map fills the height there is, and pans sideways. */
+#map{padding:0;border-radius:0;box-shadow:none}#map svg.world{width:auto;height:max(100%,480px);aspect-ratio:1240/765;margin:0 auto;overflow:hidden}
+#news h2{margin:0 0 6px}
 /* Each country gets a line for its name and holdings, and a full-width line for its track. */
-.lane{grid-template-columns:repeat(11,minmax(0,1fr));gap:1px;margin-bottom:10px}
-.lane>b:first-child{grid-column:span 5}.lane>.num{grid-column:span 2;text-align:left}b.num{font-size:13px}.cell{min-height:24px;line-height:24px}
-.lane:first-of-type .cell{line-height:1.4}.cell small{font-size:10px}.cell small .icon{width:9px;height:9px;margin:0}
+.lane{grid-template-columns:repeat(11,minmax(0,1fr));gap:3px 1px;margin-bottom:12px}.lane.now{box-shadow:0 0 0 4px var(--raised)}
+.lane>b:first-child{grid-column:span 5;padding-left:0}.lane .flag{margin-left:0}.lane>.num{grid-column:span 2;text-align:left;padding-left:3px}.cell{min-height:26px;line-height:26px}
+.lane:not(:has(.flag)) .cell{line-height:1.5}.cell small{font-size:12px}.cell small .icon{width:10px;height:10px;margin:0 0 0 1px}
+.seats{grid-template-columns:repeat(2,1fr)}
 }
-/* A phone on its side: one thin row for your status, and Options in its corner. */
+/* A phone on its side: one row for your status, with any notice on a line under it. */
 @media(max-height:500px){
-.strip{position:fixed;top:6px;right:6px;z-index:1}.strip img,.strip h1{display:none}.strip button{position:static}
-#status{flex-direction:row;align-items:center;min-height:44px;padding:4px 90px 4px 10px;gap:12px}#status>.turn,#status>.res{flex:none}#status>.meta{flex:1}.res{gap:4px}#tabs button{padding:6px 4px}
+#status{flex-direction:row;flex-wrap:wrap;align-items:center;padding:5px 10px;gap:5px 12px}#status>.turn{flex:none;margin:0;padding:3px 10px}#status>.turn b{font-size:16px}#status>.turn small{font-size:12px}#status>.meta{flex:1;min-width:120px}
+#status>.meta .bar{min-width:30px}#status>.res{flex:none;margin-right:78px}.res div{padding:3px 8px}#status>.notice,#status>.hint{flex:0 0 100%;box-sizing:border-box;font-size:13px;padding:2px 9px}
+.strip{top:calc(6px + env(safe-area-inset-top))}.strip button{min-height:38px}
+#tabs button{display:flex;align-items:center;justify-content:center;gap:7px;padding:6px 4px;font-size:14px}#tabs button .icon{display:inline;margin:0;width:18px;height:18px}#tabs button.new::after{position:static}
 }
+@media(max-height:500px) and (min-width:640px){
+.reveal-card{padding:12px 20px}.reveal-card h2{margin-bottom:8px}.bid{padding:6px}.bid .flag{display:none}.bid small{margin:0}.bid b{font-size:44px}.sum{margin:6px 0 4px}.detail{margin-top:8px}
+#splash .card{max-width:860px;display:grid;grid-template-columns:2fr 3fr;gap:0 28px;align-items:center}.title{grid-row:1/3}#splash .banner{width:100%;height:150px;margin:0}#menu{margin:0}#invite{margin-top:10px}#splash details{grid-column:1/-1}
+.seats{grid-template-columns:repeat(4,1fr)}#menu .seats button{padding:10px 4px 6px;gap:4px;font-size:15px}.seats .flag{width:42px;height:28px}#menu p{margin:8px 0}#menu>button{margin-top:8px;padding:8px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="f-0" viewBox="0 0 30 20"><path fill="#fff" d="M0 0h30v20H0z"/><path fill="#b22234" d="M0 0.00h30v2.86H0z"/><path fill="#b22234" d="M0 5.71h30v2.86H0z"/><path fill="#b22234" d="M0 11.43h30v2.86H0z"/><path fill="#b22234" d="M0 17.14h30v2.86H0z"/><path fill="#3c3b6e" d="M0 0h14v11.4H0z"/><circle cx="2.5" cy="2.5" r=".9" fill="#fff"/><circle cx="7.0" cy="2.5" r=".9" fill="#fff"/><circle cx="11.5" cy="2.5" r=".9" fill="#fff"/><circle cx="2.5" cy="5.7" r=".9" fill="#fff"/><circle cx="7.0" cy="5.7" r=".9" fill="#fff"/><circle cx="11.5" cy="5.7" r=".9" fill="#fff"/><circle cx="2.5" cy="8.9" r=".9" fill="#fff"/><circle cx="7.0" cy="8.9" r=".9" fill="#fff"/><circle cx="11.5" cy="8.9" r=".9" fill="#fff"/></symbol>
@@ -121,12 +207,28 @@ body:not([data-tab=actions]) #buttons,body:not([data-tab=map]) #map,body:not([da
 <symbol id="i-uni" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#fff" stroke="#6b3fa0" stroke-width="2"/><path d="M4 10l8-4 8 4-8 4z" fill="#6b3fa0"/><path d="M8 13v3q4 3 8 0v-3" fill="none" stroke="#6b3fa0" stroke-width="2"/></symbol>
 <symbol id="i-fab" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#fff" stroke="#0e5c6b" stroke-width="2"/><path d="M5 18V9l5 3V9l5 3V6h4v12z" fill="#0e5c6b"/></symbol>
 <symbol id="i-market" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#fff" stroke="#9a6a00" stroke-width="2"/><path d="M5 10l2-4h10l2 4q-1.7 2-3.5 0q-1.7 2-3.5 0q-1.7 2-3.500 0q-1.800 2-3.500 0z" fill="#9a6a00"/><path d="M7 12v6h10v-6M11 18v-4h2v4" fill="none" stroke="#9a6a00" stroke-width="1.8"/></symbol>
+<symbol id="i-invest" viewBox="0 0 24 24"><g fill="none" stroke="#dfe6f3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 5h12l-3 4 3 4H5"/></g></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="#dfe6f3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v5c0 5-3.400 8.500-8 10-4.600-1.500-8-5-8-10V6z" fill="#dfe6f3" fill-opacity=".25"/></g></symbol>
+<symbol id="i-attack" viewBox="0 0 24 24"><g fill="none" stroke="#ff8a5c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l13 13M19 4L6 17M15 20l5-5M4 15l5 5M18 18l2 2M6 18l-2 2"/></g></symbol>
+<symbol id="i-research" viewBox="0 0 24 24"><g fill="none" stroke="#dfe6f3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4M10.500 3v6L5 18.500A1.700 1.700 0 0 0 6.500 21h11a1.700 1.700 0 0 0 1.500-2.500L13.500 9V3M7.500 15h9"/></g></symbol>
+<symbol id="i-spy" viewBox="0 0 24 24"><g fill="none" stroke="#dfe6f3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 12C5 7.500 8.300 5.500 12 5.500s7 2 9.500 6.500c-2.500 4.500-5.800 6.500-9.500 6.500S5 16.500 2.500 12z"/><circle cx="12" cy="12" r="3"/></g></symbol>
+<symbol id="i-sabotage" viewBox="0 0 24 24"><g fill="none" stroke="#dfe6f3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.500" cy="14" r="7"/><path d="M15.500 9l2.500-2.500M18 6.500c1-2 2-2 3.500-2.500"/></g></symbol>
+<symbol id="i-push" viewBox="0 0 24 24"><g fill="none" stroke="#ff8a5c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500L22 20.500H2zM12 10v5M12 17.800v.1"/></g></symbol>
+<symbol id="t-actions" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2.500L4.500 14H11l-1 7.500L19 10h-6.500z"/></g></symbol>
+<symbol id="t-map" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6.500V20l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20"/></g></symbol>
+<symbol id="t-track" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h4.500v-5H12v-5h4.500V5H21"/></g></symbol>
+<symbol id="t-news" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7.500 9h6M7.500 12.500h6"/></g></symbol>
+<symbol id="i-trade" viewBox="0 0 24 24"><g fill="none" stroke="#dfe6f3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></g></symbol>
+<symbol id="t-sound" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></g></symbol>
+<symbol id="t-mute" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/></g></symbol>
 <symbol id="i-compute" viewBox="0 0 24 24"><path d="M8 1v4M12 1v4M16 1v4M8 19v4M12 19v4M16 19v4M1 8h4M1 12h4M1 16h4M19 8h4M19 12h4M19 16h4" stroke="#0e5c6b" stroke-width="2"/><rect x="4" y="4" width="16" height="16" rx="2" fill="#57d6ea" stroke="#0e5c6b" stroke-width="2"/><rect x="8.5" y="8.5" width="7" height="7" fill="#0e5c6b"/></symbol>
 </svg>
 <div id="scene"><div id="track"></div><div id="map"></div>
 <div id="news"><section><h2>What's happening</h2><div id="log" aria-live="polite"></div></section></div></div>
-<div id="side"><div class="strip"><img src="banner.svg" alt=""><h1>Recursive <span>The Takeover</span></h1><button id="options">Options</button></div><div id="status">Connecting…</div><nav id="sidetabs" hidden><button data-side="actions" class="on">Actions</button><button data-side="news">News</button></nav><div id="buttons"></div><div id="sidenews"></div></div>
-<nav id="tabs" hidden><button data-tab="actions">Actions</button><button data-tab="map">Map</button><button data-tab="track">Track</button><button data-tab="news">News</button></nav>
+<div id="side"><div class="strip"><img src="banner.svg" alt=""><h1>Recursive <span>The Takeover</span></h1><div class="corner"><button id="sound"><svg class="icon" aria-hidden="true"><use href="#t-sound"/></svg></button><button id="options">Options</button></div></div><div id="status">Connecting…</div><nav id="sidetabs" hidden><button data-side="actions" class="on">Actions</button><button data-side="news">News</button></nav><div id="buttons"></div><div id="sidenews"></div></div>
+<nav id="tabs" hidden><button data-tab="actions"><svg class="icon" aria-hidden="true"><use href="#t-actions"/></svg>Actions</button><button data-tab="map"><svg class="icon" aria-hidden="true"><use href="#t-map"/></svg>Map</button><button data-tab="track"><svg class="icon" aria-hidden="true"><use href="#t-track"/></svg>Track</button><button data-tab="news"><svg class="icon" aria-hidden="true"><use href="#t-news"/></svg>News</button></nav>
+<div id="reveal" role="status" hidden></div>
+<div id="spot" hidden></div><div id="coach" role="dialog" aria-label="Guide" hidden></div>
 <div id="splash"><div class="card">
 <header class="title"><img class="banner" src="banner.svg" alt="A globe with a spiral of light climbing out of it, linked to four coloured points"><h1>Recursive</h1><p class="sub">The Takeover</p><p class="tag">Four countries race to a self-improving AI.</p></header>
 <div id="menu">Connecting…</div>
@@ -144,7 +246,7 @@ body:not([data-tab=actions]) #buttons,body:not([data-tab=map]) #map,body:not([da
 <li>Regions are neighbours if a dotted line joins them: gold over land, blue over sea.</li>
 <li><b>Invest</b> (1 money, 1 chip): adds 2 points in a region next to yours. Go above its loyalty to take it.</li>
 <li>A neutral region falls to one invest. A held region has loyalty 4, a home 5.</li>
-<li><b>Protect - Raise loyalty</b> (1 money): adds 1, up to 8.</li>
+<li><b>Protect: raise loyalty</b> (1 money): adds 1, up to 8.</li>
 </ul>
 <h3>Buildings</h3>
 <p>5 money each, one building to a region. They go with the region if it is taken.</p>
@@ -156,6 +258,7 @@ body:not([data-tab=actions]) #buttons,body:not([data-tab=map]) #map,body:not([da
 <tr><th>Cost of each</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr>
 <tr><th>Bonus money</th><td>0</td><td>0</td><td>+1</td><td>+2</td><td>+3</td></tr></table>
 <p>A country 3 or more steps behind the leader gets a free step each round.</p>
+<p><b>Trade</b> (3 talent): get 1 chip.</p>
 <h3>Rivals</h3>
 <ul>
 <li><b>Spy</b> (2 money): take up to 2 chips or up to 2 talent from a rival.</li>
@@ -173,7 +276,7 @@ body:not([data-tab=actions]) #buttons,body:not([data-tab=map]) #map,body:not([da
 <p>An event card shows on the map, with what it changed. Tap it to put it away.</p>
 <p>A random event happens. In peacetime tension also falls by 1.</p>
 <h3>Cyber attack</h3>
-<p>When someone reaches step 10, each rival secretly bids 0 to 12. Each point costs 2 money, 1 chip and 1 talent. Every 4 points in the total knock the leader back 1 step and end their turn. A total under 4 means the leader wins.</p>
+<p>When someone reaches step 10, each rival secretly bids 0 to 12. Each point costs 2 money, 1 chip and 1 talent. The bids are then turned over one at a time, lowest first. Every 4 points in the total knock the leader back 1 step and end their turn. A total under 4 means the leader wins.</p>
 <p>A country with no regions is out.</p>
 </div></details>
 </div></div>

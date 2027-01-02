@@ -64,6 +64,7 @@ Countries take turns in the order in the table above. After all four, the round 
 | Build a Fab | 5 money | +1 chip a turn |
 | Build a Market | 5 money | +1 money a turn |
 | Research | Chips and talent, see the track | Move up one step, at most twice a turn |
+| Trade | 3 talent | Get 1 chip |
 | Spy: steal chips | 2 money | Take up to 2 chips from a rival |
 | Spy: steal talent | 2 money | Take up to 2 talent from a rival |
 | Sabotage | 3 money, 1 talent | A rival moves back a step, and tension rises by 1 |
@@ -130,7 +131,7 @@ When a country reaches step 10, the others get one last chance to stop it with a
 
 1. Players negotiate openly. No promise is binding.
 2. Each rival secretly bids 0 to 12 points. Each point costs 2 money, 1 chip and 1 talent, so you can bid only what you can pay for.
-3. All bids are revealed at once, and everyone pays their bid.
+3. Bids are turned over one at a time, lowest first, and each is paid as it is shown. Nobody can change a bid once they are all in.
 4. Add the bids and divide by 4, ignoring any remainder. The leader moves back that many steps.
 
 | Total bid | The leader |
@@ -158,8 +159,9 @@ For each AI action, take the first rule that applies.
 9. **Attack:** during a war, first finish off a weak rival: if one holding 3 regions or fewer is in reach, attack it as many times as it can pay for, weakest first. Otherwise seize one neighbouring region, at most once a turn, and only if it holds more talent than its next research step costs.
 10. **Research:** if it can afford to, and has not already done so twice this turn.
 11. **Build more:** if it can afford to and has room, build a Market while it earns fewer than 6 money a turn. Otherwise build a University if its talent income is lower than its chip income, or a Fab if not, only for a resource it produces fewer than 6 of. Build in the region nearest home that has room: home first, then its neighbours, then further out.
-12. **Save up:** money matters most. While it holds 4 or more regions, has room for a Market and has built none, it does not roll the die: the action is not used and it keeps its money.
-13. **Otherwise, roll the die.** If it cannot afford the result, the action is lost.
+12. **Trade:** with its last action, if it is short of chips for its next step and holds at least 3 more talent than that step costs, trade 3 talent for a chip.
+13. **Save up:** money matters most. While it holds 4 or more regions, has room for a Market and has built none, it does not roll the die: the action is not used and it keeps its money.
+14. **Otherwise, roll the die.** If it cannot afford the result, the action is lost.
 
 | Roll | Action |
 | --- | --- |
@@ -179,9 +181,9 @@ If two targets tie, roll to choose between them. AI countries raise loyalty only
 
 These come from 5,000 simulated games between AI players only, so people may play differently.
 
-- Games are long: a typical one takes about 17 rounds, which may be more than the hour we want.
+- Games are long: a typical one takes about 19 rounds, which may be more than the hour we want.
 - War is meant to be rare, but it happens in about 2 games in 3.
-- The countries are uneven: in AI-only games America wins about 4 games in 10 and Europe about 1 in 8.
+- The countries are uneven: in AI-only games America wins about 4 games in 10 and Brazil about 1 in 6.
 
 ## Ideas not in the game yet
 

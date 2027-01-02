@@ -37,8 +37,8 @@ const SEATS: [(&str, &str, &str); N] = [
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Action { Invest, University, Fab, Market, Research, Fortify, StealChips, StealTalent, Sabotage, Push, Attack }
-pub const ACTIONS: [Action; 11] = [Action::Invest, Action::University, Action::Fab, Action::Market, Action::Research, Action::Fortify, Action::StealChips, Action::StealTalent, Action::Sabotage, Action::Push, Action::Attack];
+pub enum Action { Invest, University, Fab, Market, Research, Trade, Fortify, StealChips, StealTalent, Sabotage, Push, Attack }
+pub const ACTIONS: [Action; 12] = [Action::Invest, Action::University, Action::Fab, Action::Market, Action::Research, Action::Trade, Action::Fortify, Action::StealChips, Action::StealTalent, Action::Sabotage, Action::Push, Action::Attack];
 
 /// A region id, a seat number, or nothing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -64,7 +64,14 @@ pub struct Change { pub seat: Option<usize>, pub what: &'static str, pub text: S
 
 pub struct Contain { pub leader: usize, pub rivals: Vec<usize>, pub bids: BTreeMap<usize, i32> }
 
-pub enum Phase { Action, Contain(Contain), Over(usize) }
+/// All the bids are in, and are turned over one at a time, lowest first. A bid is paid as it is shown.
+pub struct Reveal { pub leader: usize, pub bids: Vec<(usize, i32)>, pub shown: usize }
+impl Reveal {
+    /// The bids so far, added up. Those still face down are not counted.
+    pub fn total(&self) -> i32 { self.bids[..self.shown].iter().map(|b| b.1).sum() }
+}
+
+pub enum Phase { Action, Contain(Contain), Reveal(Reveal), Over(usize) }
 
 pub struct Game {
     pub regions: Vec<Region>,
@@ -97,6 +104,8 @@ const PRICES: [i32; 10] = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5];
 pub fn money_bonus(progress: i32) -> i32 { if progress > 4 { (progress - 3) / 2 } else { 0 } }
 /// The most loyalty Protect can raise a region to.
 const LOYALTY_MAX: i32 = 8;
+/// Talent that buys 1 compute.
+const TRADE: i32 = 3;
 const CHIP_COMPUTE: i32 = 2;
 /// Money for a building, and how many buildings of any kind a region can hold.
 const BUILD_COST: i32 = 5;
@@ -149,6 +158,7 @@ impl Game {
             Action::Invest => (1, 1, 0),
             Action::University | Action::Fab | Action::Market => (BUILD_COST, 0, 0),
             Action::Research => { let n = research_price(self.players[self.turn].progress); (0, n, n) }
+            Action::Trade => (0, 0, TRADE),
             Action::Fortify => (1, 0, 0),
             Action::StealChips | Action::StealTalent => (2, 0, 0),
             Action::Sabotage => (3, 0, 1),
@@ -159,22 +169,82 @@ impl Game {
 
     /// Legal, affordable targets for the current seat.
     pub fn targets(&self, a: Action) -> Vec<Target> {
+        let (m, c, t) = self.cost(a);
+        let p = &self.players[self.turn];
+        if p.money >= m && p.compute >= c && p.talent >= t { self.legal(a) } else { vec![] }
+    }
+
+    /// Why an action cannot be taken now, for the button. None if it can.
+    pub fn blocked(&self, a: Action) -> Option<String> {
+        if self.legal(a).is_empty() {
+            return Some(match a {
+                Action::Invest => "No region in reach",
+                Action::University | Action::Fab | Action::Market => "No region has room",
+                Action::Research => "Twice a turn at most",
+                Action::Trade => "Not now",
+                Action::Fortify => "All at the most, 8",
+                Action::StealChips => "No rival has chips",
+                Action::StealTalent => "No rival has talent",
+                Action::Sabotage => "No rival has a step",
+                Action::Push => "Not during a war",
+                Action::Attack => if self.war { "No region in reach" } else { "Only in a war" },
+            }.into());
+        }
+        let (m, c, t) = self.cost(a);
+        let p = &self.players[self.turn];
+        let short: Vec<String> = [(m - p.money, "money"), (c - p.compute, if c - p.compute == 1 { "chip" } else { "chips" }), (t - p.talent, "talent")]
+            .iter().filter(|(n, _)| *n > 0).map(|(n, what)| format!("{n} more {what}")).collect();
+        if short.is_empty() { None } else { Some(format!("Need {}", short.join(", "))) }
+    }
+
+    /// What a legal action would do, in a few words, for the player to read before choosing it.
+    pub fn effect(&self, a: Action, t: &Target) -> String {
+        let me = self.turn;
+        let taking = |r: &Region| match r.owner {
+            Some(o) if self.owned(o) == 1 => format!("Takes it, {} is out", self.name(o)),
+            Some(o) => format!("Takes it from {}", self.name(o)),
+            None => "Takes it".into(),
+        };
+        match (a, t) {
+            (Action::Invest, Target::Region(id)) => {
+                let r = self.region(id);
+                // Each invest adds 2 points, and the points must go above the loyalty.
+                let after = (r.stability + 1 - r.dep[me] - 2 + 1).max(0) / 2;
+                if after == 0 { taking(r) } else { format!("Then {after} more to take it") }
+            }
+            (Action::Attack, Target::Region(id)) => taking(self.region(id)),
+            (Action::University, _) => "+1 talent a turn".into(),
+            (Action::Fab, _) => "+1 chip a turn".into(),
+            (Action::Market, _) => format!("+{} money a turn", 1 + self.productivity),
+            (Action::Research, _) => format!("To step {}", self.players[me].progress + 1),
+            (Action::Trade, _) => "+1 chip".into(),
+            (Action::Fortify, Target::Region(id)) => { let n = self.region(id).stability; format!("Loyalty {n} → {}", n + 1) }
+            (Action::StealChips, Target::Seat(j)) => { let n = self.players[*j].compute.min(2); format!("+{n} chip{}", if n == 1 { "" } else { "s" }) }
+            (Action::StealTalent, Target::Seat(j)) => format!("+{} talent", self.players[*j].talent.min(2)),
+            (Action::Sabotage, Target::Seat(j)) => { let n = self.players[*j].progress; format!("Step {n} → {}", n - 1) }
+            (Action::Push, _) => if self.tension + PUSH >= 10 { "Brings war".into() } else { format!("{} → {}", self.tension, self.tension + PUSH) },
+            _ => String::new(),
+        }
+    }
+
+    /// Targets the rules allow the current seat, whether or not it can pay.
+    fn legal(&self, a: Action) -> Vec<Target> {
         let me = self.turn;
         let p = &self.players[me];
         let rivals = || (0..N).filter(move |&j| j != me && !self.players[j].out);
         let ids = |f: &dyn Fn(&Region) -> bool| self.regions.iter().filter(|r| f(r)).map(|r| Target::Region(r.id.into())).collect::<Vec<_>>();
-        let list = match a {
+        match a {
             Action::Invest => ids(&|r| self.near(me, r) && r.owner != Some(me)),
             Action::University | Action::Fab | Action::Market => ids(&|r| r.owner == Some(me) && r.universities + r.fabs + r.markets < BUILD_MAX),
             Action::Research => if self.researched < 2 && p.progress < TOP { vec![Target::None] } else { vec![] },
+            Action::Trade => vec![Target::None],
             Action::Fortify => ids(&|r| r.owner == Some(me) && r.stability < LOYALTY_MAX),
             Action::StealChips => rivals().filter(|&j| self.players[j].compute > 0).map(Target::Seat).collect(),
             Action::StealTalent => rivals().filter(|&j| self.players[j].talent > 0).map(Target::Seat).collect(),
             Action::Sabotage => rivals().filter(|&j| self.players[j].progress > 0).map(Target::Seat).collect(),
             Action::Push => if self.war { vec![] } else { vec![Target::None] },
             Action::Attack => if self.war { ids(&|r| r.owner != Some(me) && self.near(me, r)) } else { vec![] },
-        };
-        list.into_iter().filter(|_| { let (m, c, tl) = self.cost(a); p.money >= m && p.compute >= c && p.talent >= tl }).collect()
+        }
     }
 
     fn take(&mut self, r: usize, i: usize) {
@@ -210,6 +280,10 @@ impl Game {
                 self.players[me].progress += 1;
                 self.researched += 1;
                 self.say(format!("{who} researches: step {}.", self.players[me].progress));
+            }
+            (Action::Trade, _) => {
+                self.players[me].compute += 1;
+                self.say(format!("{who} trades {TRADE} talent for a chip."));
             }
             (Action::University, Target::Region(id)) => {
                 let r = self.idx(&id);
@@ -430,15 +504,24 @@ impl Game {
                 bids.insert(i, bid);
             }
         }
-        for &i in &rivals {
-            let n = bids[&i];
-            self.players[i].money -= n * BID_MONEY;
-            self.players[i].compute -= n;
-            self.players[i].talent -= n;
-            self.say(format!("{} bids {n}.", self.name(i)));
+        let mut bids: Vec<(usize, i32)> = bids.into_iter().collect();
+        bids.sort_by_key(|&(i, n)| (n, i));
+        self.phase = Phase::Reveal(Reveal { leader, bids, shown: 0 });
+    }
+
+    /// Turns over the next bid. Once they are all up, settles the attack.
+    pub fn reveal_step(&mut self) {
+        let Phase::Reveal(r) = &mut self.phase else { return };
+        if let Some(&(i, n)) = r.bids.get(r.shown) {
+            r.shown += 1;
+            let p = &mut self.players[i];
+            p.money -= n * BID_MONEY;
+            p.compute -= n;
+            p.talent -= n;
+            return self.say(format!("{} bids {n}.", self.name(i)));
         }
-        let total: i32 = bids.values().sum();
-        let steps = (total / PER_STEP).min(self.players[leader].progress);
+        let (leader, total) = (r.leader, r.total());
+        let steps = self.knocked_back(leader, total);
         if steps == 0 { return self.finish(leader, "the cyber attack failed"); }
         self.players[leader].progress -= steps;
         self.say(format!("Cyber attack of {total}: {} loses {steps} step{}.", self.name(leader), if steps == 1 { "" } else { "s" }));
@@ -446,6 +529,9 @@ impl Game {
         // The attack also ends the leader's turn, so they cannot research straight back.
         self.end_turn();
     }
+
+    /// The steps a total bid takes off the leader.
+    pub fn knocked_back(&self, leader: usize, total: i32) -> i32 { (total / PER_STEP).min(self.players[leader].progress) }
 
     /// How many links each region is from a seat's home, whoever holds the ones in between.
     fn steps_from_home(&self, i: usize) -> Vec<i32> {
@@ -482,6 +568,7 @@ impl Game {
 
     /// One action by the AI player rule book.
     pub fn ai_step(&mut self) {
+        if matches!(self.phase, Phase::Reveal(_)) { return self.reveal_step(); }
         if !matches!(self.phase, Phase::Action) { return; }
         let me = self.turn;
         let home = self.region(self.players[me].home);
@@ -550,6 +637,10 @@ impl Game {
         let (money, chips, talent) = self.income(me);
         let build = if money < ENOUGH { Action::Market } else if talent < chips { Action::University } else { Action::Fab };
         if self.build(build) { return; }
+        // Chips are what holds its next step back, and it has talent beyond that step's price: it trades some in,
+        // but only with its last action.
+        let (p, price) = (&self.players[me], research_price(self.players[me].progress));
+        if self.actions == 1 && p.compute < price && p.talent >= price + TRADE { self.act(Action::Trade, Target::None); return; }
         // Saving, it does not roll: every result of the die costs money.
         if saving { return self.pass("saves up for a Market"); }
         let (a, list) = match self.d6() {
@@ -594,25 +685,31 @@ mod tests {
 
     #[test]
     fn ai_games_always_finish() {
-        let (n, mut reached, mut wars, mut steps) = (5000, 0, 0, 0);
+        const GAMES: u64 = 5000;
+        // Each core plays its share of the seeds; the totals do not depend on how they are split.
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get() as u64);
+        let played: Vec<_> = std::thread::scope(|s| {
+            let jobs: Vec<_> = (0..cores).map(|c| s.spawn(move || (c..GAMES).step_by(cores as usize).map(|seed| {
+                let mut g = Game::new([false; N], seed);
+                let (mut war, mut at) = (false, 0);
+                for _ in 0..20_000 { if matches!(g.phase, Phase::Over(_)) { break; } g.ai_step(); war |= g.war; if at == 0 && g.triggered > 0 { at = g.round; } }
+                let Phase::Over(w) = g.phase else { panic!("seed {seed} did not finish") };
+                (w, at, war, g.round, g.triggered, g.log.iter().any(|m| m.contains("the cyber attack failed")), g.players.iter().map(|p| p.progress).sum::<i32>())
+            }).collect::<Vec<_>>())).collect();
+            jobs.into_iter().flat_map(|j| j.join().expect("games played")).collect()
+        });
+        let (n, mut reached, mut wars, mut steps) = (GAMES, 0, 0, 0);
         let (mut first, mut failed, mut wins, mut attacks) = (0, 0, [0; N], 0);
         let mut lengths = vec![];
-        for seed in 0..n {
-            let mut g = Game::new([false; N], seed);
-            let mut war = false;
-            let mut at = 0;
-            let last;
-            for _ in 0..20_000 { if matches!(g.phase, Phase::Over(_)) { break; } g.ai_step(); war |= g.war; if at == 0 && g.triggered > 0 { at = g.round; } }
+        for (winner, at, war, rounds, triggered, held, progress) in played {
             first += at;
-            last = g.round;
-            lengths.push(last);
-            failed += u32::from(g.log.iter().any(|m| m.contains("the cyber attack failed")));
-            if let Phase::Over(w) = g.phase { wins[w] += 1; }
-            attacks += g.triggered;
-            assert!(matches!(g.phase, Phase::Over(_)), "seed {seed} did not finish");
-            reached += u32::from(g.triggered > 0);
+            lengths.push(rounds);
+            failed += u32::from(held);
+            wins[winner] += 1;
+            attacks += triggered;
+            reached += u32::from(triggered > 0);
             wars += u32::from(war);
-            steps += g.players.iter().map(|p| p.progress).sum::<i32>();
+            steps += progress;
         }
         let mut sorted = lengths.clone(); sorted.sort();
         println!("rounds to finish: median {}, 90th percentile {}, longest {}", sorted[sorted.len() / 2], sorted[sorted.len() * 9 / 10], sorted[sorted.len() - 1]);
@@ -632,6 +729,18 @@ mod tests {
             assert!(g.act(Action::Research, Target::None));
             assert!(!g.bid(1, 13), "twelve at most");
             for (n, &bid) in bids.iter().enumerate() { assert!(g.bid(n + 1, bid)); }
+            assert!(!g.bid(1, 0), "the bidding is closed");
+            let mut last = 0;
+            for shown in 1..N {
+                g.reveal_step();
+                let Phase::Reveal(r) = &g.phase else { panic!("still revealing") };
+                assert_eq!(r.shown, shown);
+                assert!(r.bids[shown - 1].1 >= last, "lowest first");
+                last = r.bids[shown - 1].1;
+                assert_eq!(g.players[0].progress, TOP, "nothing happens until all are up");
+            }
+            for (n, &bid) in bids.iter().enumerate() { assert_eq!(g.players[n + 1].compute, 4 - bid, "paid"); }
+            g.reveal_step();
             assert!(!g.players[0].out);
             assert_eq!(matches!(g.phase, Phase::Over(0)), steps == 0);
             assert_eq!(g.players[0].progress, TOP - steps);
@@ -826,5 +935,55 @@ mod tests {
         assert!(!g.act(Action::Invest, Target::Region("aus".into())));
         assert!(!g.act(Action::Attack, Target::Region("use".into())));
         assert!(!g.bid(1, 0));
+    }
+
+    #[test]
+    fn spare_talent_buys_a_chip() {
+        let mut g = Game::new([true; N], 1);
+        g.players[0].talent = 4;
+        let chips = g.players[0].compute;
+        assert!(g.act(Action::Trade, Target::None));
+        assert_eq!((g.players[0].talent, g.players[0].compute, g.actions), (1, chips + 1, 2));
+        assert!(!g.act(Action::Trade, Target::None), "too little left");
+        assert_eq!(g.blocked(Action::Trade).as_deref(), Some("Need 2 more talent"));
+    }
+
+    #[test]
+    fn what_an_invest_is_said_to_do_is_what_it_does() {
+        for loyalty in 0..4 {
+            let mut g = Game::new([true; N], 1);
+            let r = g.idx("use");
+            g.regions[r].owner = Some(1);
+            g.regions[r].fortified = loyalty;
+            g.refresh();
+            (g.players[0].money, g.players[0].compute) = (50, 50);
+            for left in (0..9).rev() {
+                let t = Target::Region("use".into());
+                let said = g.effect(Action::Invest, &t);
+                if said == "Takes it from Europe" {
+                    assert!(g.act(Action::Invest, t));
+                    assert_eq!(g.regions[r].owner, Some(0));
+                    break;
+                }
+                let n: i32 = said.split(' ').nth(1).unwrap().parse().unwrap();
+                assert!(g.act(Action::Invest, t));
+                assert_eq!(g.regions[r].owner, Some(1), "not yet");
+                let next = g.effect(Action::Invest, &Target::Region("use".into()));
+                assert!(if n == 1 { next.starts_with("Takes") } else { next == format!("Then {} more to take it", n - 1) }, "{said}, then {next}");
+                assert!(left > 0, "it is taken in the end");
+                g.turn = 0;
+                g.actions = 3;
+            }
+        }
+    }
+
+    #[test]
+    fn an_action_is_blocked_exactly_when_it_has_no_targets() {
+        let mut g = Game::new([false; N], 3);
+        for _ in 0..400 {
+            if !matches!(g.phase, Phase::Action) { g.ai_step(); continue; }
+            for a in ACTIONS { assert_eq!(g.blocked(a).is_some(), g.targets(a).is_empty(), "{a:?}"); for t in g.targets(a) { assert!(!g.effect(a, &t).is_empty()); } }
+            g.ai_step();
+        }
     }
 }

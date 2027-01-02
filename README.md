@@ -41,11 +41,12 @@ restart or redeploy, including when a free instance sleeps. An empty game expire
 - A University (+1 talent), Fab (+1 compute) or Market (+1 money) costs 5 money; a region holds one building.
 - Research costs compute and talent, each: 1 for steps 1-2, then 1 more every second step (5 for steps 9-10).
 - Money bonus each turn: +1 at steps 5-6, +2 at 7-8, +3 at 9-10.
+- Trade: 3 talent buys 1 chip. The AI only trades with its last action: trading freely took America from 35% to 48% of AI-only games, this way it is about 38%.
 - Protect: raise your region's loyalty (1 money a point, up to 8). Rival points stay where they are.
 - No base income: you get what your regions give. A home gives 1 money, 1 compute and 1 talent; chip regions give 2 compute. Players start holding 1 of each.
 - Neutral regions have no loyalty, so one invest takes them. Canada, Andes, Central Asia and Australia supply talent.
 - Raise tension is +1, and tension cools by 1 each round without a war.
-- AI order: defend, stop the leader, Market at home, take free market regions, save for a Market, expand to 4 regions, take, build one of each building, attack, research, build more (Markets first), save up, roll.
+- AI order: defend, stop the leader, Market at home, take free market regions, save for a Market, expand to 4 regions, take, build one of each building, attack, research, build more (Markets first), trade, save up, roll.
 
 ## Choices the draft rules did not cover
 
@@ -56,6 +57,6 @@ These are placeholders, not decisions:
 - Starting resources, action costs, region stability (neutral 3, owned 4, home 5).
 - Investing adds 2 dependence; it reaches only regions next to yours (or your home).
 - One event per round. Tension resets to 4 after a war round.
-- No round limit (AI-only games take a median of 17 rounds, the longest 51).
+- No round limit (AI-only games take a median of 19 rounds, the longest 139).
 - AI players in a war attack when they cannot flip a region.
 - Anyone seated in a game can reset it.
